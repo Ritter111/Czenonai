@@ -19602,7 +19602,7 @@ function mxComboAct(step, last) {
       hitArc(P.x, P.y, a, 135 * Math.sqrt(c.pw), 1.6, rdmg(c, .45), { el: c.el, skill: 1, kb: 1.4, stun: .45, melee: 1 }); plungeFX(tx, ty, c.el, 1.2 * c.pw);
       for (let i = 0; i < n; i++) fissure(tx, ty, a + (i - (n - 1) / 2) * .34, 300 * Math.sqrt(c.pw), c.el, rdmg(c, .4), { delay: .04,
         end: i === (n - 1) / 2 ? (X, Y) => erupt(X, Y, 95, c.el, rdmg(c, .25), { spikes: 6, noHaz: 1 }) : null }); }); };
-  RKIND.gs_spin = c => { const n = c.p.n || 5, r = 155 * Math.sqrt(c.pw), dl = act('gspin', 1.05, 'spin'), t0 = dl * .25, span = dl * .75 + .12;
+  RKIND.gs_spin = c => { const n = c.p.n || 5, r = 155 * Math.sqrt(c.pw), dl = act('gspin', 1.05, 'spin'), t0 = dl * .25, span = dl * .75 + .12; if (typeof spinFX === 'function') { const c4 = elCol(c.el); spinFX(dl + .25, r, [c4[0], c4[1], c4[2]]); }
     for (let k = 0; k < n; k++) later(t0 + k * span / n, () => { hitCircle(P.x, P.y, r, rdmg(c, .8 / n), { el: c.el, skill: k === 0 ? 1 : 0, kb: .4, melee: 1, noHaz: 1 });
       addFx({ type: 'xslash', x: P.x, y: P.y, ang: k * 1.3, r, arc: 2.6, col: c.col, dur: .26, flip: k % 2 }); for (let i = 0; i < 2; i++) { const b = rand(0, TAU); fx3Impact(P.x + Math.cos(b) * r * .7, P.y + Math.sin(b) * r * .4, c.el, .6, 30); } sfx('swing'); });
     later(t0 + span + .04, () => { hitCircle(P.x, P.y, r * 1.25, rdmg(c, .35), { el: c.el, skill: 1, kb: 2.2, stun: .3 }); gRing(P.x, P.y, 20, r * 1.6, .5, elCol(c.el)[1], 10); fx3Ground(P.x, P.y, 1.2);
@@ -20186,6 +20186,60 @@ i.iic{height:1.5em}.slot i.iic{height:86%;width:86%}
 @media (max-height:500px){.eqb{width:270px}.es .nm{font-size:8.5px}.ihd .es{width:78px}.icard{padding:9px}.smt .es.big{width:92px}.estrip{grid-template-columns:repeat(8,minmax(0,46px))}}`;
   const st = document.createElement('style'); st.id = 'itmCss'; st.textContent = css; document.head.appendChild(st);
 })();
+
+// ================= SP POTION: right click drinks, auto refill toggle on the SP button =================
+(function spPotion() {
+  // right mouse button (PC) = drink an SP potion; the browser menu is suppressed while playing
+  addEventListener('contextmenu', e => { if (typeof G !== 'undefined' && G.state === 'play' && $('panelWrap').classList.contains('hidden')) { e.preventDefault(); try { usePot('sp'); } catch (er) { } } });
+  // auto SP: on by default, refills at 30% instead of 20%; long-press (or E twice) on the SP button switches it
+  const _ar = XR.tryAutoRefillSp; XR.tryAutoRefillSp = function (p) { if (p.autoSp === false) return { refilled: false, usedPotion: false, amount: 0, outOfPotions: false };
+    if (p.sp <= p.maxSp * .3 && p.sp > p.maxSp * .2 && !(p.autoSpCd > 0) && p.spPots > 0) { const sp0 = p.sp; p.sp = p.maxSp * .19; const r = _ar.apply(this, arguments); if (!r.refilled) p.sp = sp0; return r; }
+    return _ar.apply(this, arguments); };
+  const mark = () => { const b = $('bMp'); if (!b || !S) return; b.classList.toggle('auto', S.autoSp !== false); };
+  const toggle = () => { if (!S) return; S.autoSp = S.autoSp === false; mark(); toast(S.autoSp ? '🔷 เติม SP อัตโนมัติ: เปิด (ใช้ขวดเมื่อ SP ต่ำกว่า 30%)' : '🔷 เติม SP อัตโนมัติ: ปิด'); sfx('ui'); };
+  window.spAutoToggle = toggle;
+  const b = $('bMp'); if (b) { let t = 0; b.addEventListener('pointerdown', () => { clearTimeout(t); t = setTimeout(() => { t = 0; toggle(); }, 550); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearTimeout(t)); }
+  const _sg = startGame; startGame = function () { const r = _sg.apply(this, arguments); setTimeout(mark, 50); return r; };
+  const st = document.createElement('style'); st.textContent = `#bMp.auto::after{content:"AUTO";position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);font-size:8px;font-weight:900;letter-spacing:.5px;color:#062033;background:#7dd3fc;border-radius:6px;padding:0 4px;box-shadow:0 0 6px #38bdf8}`; document.head.appendChild(st);
+})();
+
+// ================= SPIN SKILLS: blade vortex around the hero =================
+// any player action named 'spin' now draws a rotating ring of blade trails, a swirling ground disc, wind streaks and sparks,
+// coloured by the class (or the skill's element when one is given).
+const SPIN_COL = { greatsword: ['#fff1c2', '#ff7a2a', '#7a1a08'], dual: ['#eaffff', '#5ce1ff', '#0a4a6a'], gunner: ['#fff7d6', '#ffc857', '#7a4a08'], mage: ['#f6e8ff', '#b77dff', '#3a1470'], hammer: ['#fff4cc', '#ffb020', '#6a3a00'], spear: ['#e6fff4', '#3ce8a8', '#0a5a3e'], fist: ['#fff0e6', '#ff6a3a', '#701a08'], healer: ['#fffdf0', '#ffe27a', '#8a6a10'] };
+function spinFX(dur, r, cols, opt = {}) { G.fx.push({ type: 'vortex2', t: 0, dur, r, cols: cols || SPIN_COL[S.cls] || SPIN_COL.dual, dir: opt.dir || 1, follow: true, x: P.x, y: P.y, seed: Math.random() * 9 }); }
+(function spinWire() {
+  const _ra = rigAct; rigAct = function (name, o) { const d = _ra.apply(this, arguments);
+    try { if (name === 'spin' && typeof P !== 'undefined' && P && P.rig && !(P.rig._spinFxT > G.time)) { const D = (o && o.d) || .6; P.rig._spinFxT = G.time + D * .6; const el = G._skEl; spinFX(Math.max(.45, D), 150, el && typeof elCol === 'function' ? elCol(el).slice(0, 3) : null); } } catch (e) { } return d; };
+  const _df = drawFx; drawFx = function (g, f, T) {
+    if (f.type !== 'vortex2') return _df.apply(this, arguments);
+    if (f.follow && P) { f.x = P.x; f.y = P.y; }
+    const k = f.t / f.dur, inA = Math.min(1, f.t / .12), out = Math.min(1, (f.dur - f.t) / .25), A = Math.max(0, Math.min(inA, out)), R = f.r * (.82 + .18 * inA), C = f.cols, rot = f.seed + f.t * 15 * f.dir;
+    g.save(); g.translate(f.x, f.y);
+    // ground swirl
+    g.save(); g.scale(1, .5); g.globalCompositeOperation = 'lighter';
+    const gr = g.createRadialGradient(0, 0, R * .15, 0, 0, R * 1.05); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.7, C[1] + '33'); gr.addColorStop(.92, C[1] + '88'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = A * .9; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * 1.05, 0, TAU); g.fill();
+    g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const a0 = -rot * .7 + i * TAU / 5, rr = R * (.35 + i * .13); g.globalAlpha = A * .55; g.strokeStyle = C[i % 2 ? 0 : 1]; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, rr, a0, a0 + 1.6); g.stroke(); }
+    g.restore();
+    // blade trails: 3 crescents around the body at chest height, brighter at the leading edge
+    g.save(); g.translate(0, -46); g.scale(1, .42); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (let b = 0; b < 3; b++) { const lead = rot + b * TAU / 3;
+      for (let s = 0; s < 14; s++) { const u = s / 13, a1 = lead - u * 2.1 * f.dir, a2 = lead - (u + 1 / 13) * 2.1 * f.dir, w = (1 - u) * 16 + 2;
+        g.globalAlpha = A * (1 - u) * .95; g.strokeStyle = s < 2 ? '#ffffff' : s < 6 ? C[0] : C[1]; g.lineWidth = w; g.beginPath(); g.arc(0, 0, R * (1 - u * .08), Math.min(a1, a2), Math.max(a1, a2)); g.stroke(); }
+      const hx = Math.cos(lead) * R, hy = Math.sin(lead) * R; const hg = g.createRadialGradient(hx, hy, 0, hx, hy, 26); hg.addColorStop(0, '#ffffff'); hg.addColorStop(.4, C[1]); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = A; g.fillStyle = hg; g.beginPath(); g.arc(hx, hy, 26, 0, TAU); g.fill(); }
+    g.restore();
+    // wind streaks rising off the vortex
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (let i = 0; i < 10; i++) { const a = rot * .55 + i * 2.39 + f.seed, h = ((f.t * 2.2 + i * .37) % 1), rr = R * (.7 + .3 * ((i * 7) % 5) / 5);
+      const x1 = Math.cos(a) * rr, y1 = Math.sin(a) * rr * .45 - 10 - h * 90; g.globalAlpha = A * (1 - h) * .7; g.strokeStyle = i % 3 ? C[0] : C[1]; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - Math.sin(a) * 26 * f.dir, y1 + Math.cos(a) * 12 * f.dir - 8); g.stroke(); }
+    g.restore(); g.restore();
+    // sparks flung off the blade tips
+    if (Math.random() < .7) { const a = rot + Math.floor(Math.random() * 3) * TAU / 3; G.parts.push({ x: f.x + Math.cos(a) * R, y: f.y + Math.sin(a) * R * .42 - 46, vx: -Math.sin(a) * 260 * f.dir + Math.cos(a) * 80, vy: Math.cos(a) * 110 * f.dir - 40, life: .35, max: .35, col: Math.random() < .5 ? '#ffffff' : C[1], size: rand(2, 3.5), glow: 1 }); }
+  };
+})();
+
+(function () { const _ur = useRank; useRank = function (d) { G._skEl = d && d.el; try { return _ur.apply(this, arguments); } finally { G._skEl = null; } }; })();
 
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
