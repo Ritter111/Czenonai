@@ -13068,7 +13068,7 @@ function collectLoot(l, byPet) {
     if (!S.activePetId) { S.activePetId = np.id; recalc(); toast(`🐾 ได้รับสัตว์เลี้ยง ${np.name} [${np.rank}]!`); }
     else setTimeout(() => dialog({ face: '🐾', name: 'ได้สัตว์เลี้ยงใหม่!' }, `<b style="color:${RANK[np.rank].c}">[${np.rank}] ${esc(np.name)}</b> — ${esc(np.title)}<br>${subsHTML(np.subStats.map(s => ({ ...s, value: Math.round(s.value * PET_RMULT[np.rank] * 10) / 10 })))}<br>ตัวที่ใช้อยู่: <b style="color:${RANK[petRankOf(cur)].c}">[${petRankOf(cur)}] ${esc(cur.name)}</b> Lv.${cur.level}<br><span style="font-size:12px;color:#a99a80">สัตว์เลี้ยงทุกตัวเก็บไว้ในหน้าสัตว์เลี้ยง (P) เปลี่ยนได้ตลอด</span>`,
       [['🔁 เปลี่ยนเป็นตัวใหม่', () => { S.activePetId = np.id; recalc(); closeDialog(); toast(`🐾 เปลี่ยนเป็น ${np.name} [${np.rank}]`); }], ['เก็บไว้ก่อน', closeDialog]]), 250); }
-  else if (l.type === 'item') { if (S.bag.length >= 60) { if (!l.warn) { toast('🎒 กระเป๋าเต็ม!'); l.warn = 1; } return false; } S.bag.push(l.val); const it = l.val; toast(`<span style="color:${RARITY[it.rarity].color}">${itemIcon(it)} [${RARITY[it.rarity].thLabel}] ${esc(it.name)} Lv.${it.level}</span>`); markMenus(); }
+  else if (l.type === 'item') { if (S.bag.length >= bagCap()) { if (!l.warn) { toast('🎒 กระเป๋าเต็ม!'); l.warn = 1; } return false; } S.bag.push(l.val); const it = l.val; toast(`<span style="color:${RARITY[it.rarity].color}">${itemIcon(it)} [${RARITY[it.rarity].thLabel}] ${esc(it.name)} Lv.${it.level}</span>`); markMenus(); }
   sfx('coin'); return true;
 }
 function updateLoot(dt) {
@@ -13076,9 +13076,9 @@ function updateLoot(dt) {
   for (let i = G.loot.length - 1; i >= 0; i--) {
     const l = G.loot[i]; l.t += dt; if (l.z > 0 || l.vz > 0) { l.vz -= 900 * dt; l.z = Math.max(0, l.z + l.vz * dt); if (l.z === 0) l.vz = 0; }
     if (P.dead) continue; const d = Math.hypot(P.x - l.x, P.y - l.y);
-    if (l.t > .4 && d < 70 && !(l.type === 'item' && S.bag.length >= 60)) { l.x += (P.x - l.x) * Math.min(1, dt * 8); l.y += (P.y - l.y) * Math.min(1, dt * 8); }
+    if (l.t > .4 && d < 70 && !(l.type === 'item' && S.bag.length >= bagCap())) { l.x += (P.x - l.x) * Math.min(1, dt * 8); l.y += (P.y - l.y) * Math.min(1, dt * 8); }
     if (l.t > .4 && d < 30) { if (collectLoot(l, false)) G.loot.splice(i, 1); continue; }
-    if (pet && !G.pet.fetch && l.t > .5 && d < pr && !(l.type === 'item' && S.bag.length >= 60)) G.pet.fetch = l;
+    if (pet && !G.pet.fetch && l.t > .5 && d < pr && !(l.type === 'item' && S.bag.length >= bagCap())) G.pet.fetch = l;
     if (l.t > 90) G.loot.splice(i, 1);
   }
   // pet & fairy companions
@@ -16434,7 +16434,7 @@ function renderPanel() {
     p.innerHTML = head('🎒 กระเป๋า & อุปกรณ์') + `<div class="pbody"><div class="eqwrap"><div class="eqart"><canvas id="eqCv" class="eqcv" width="480" height="600"></canvas><div class="eqposes"><button class="btn sm" onclick="_eqLive&&_eqLive.act('atk0')">⚔</button><button class="btn sm" onclick="_eqLive&&_eqLive.act('atk2')">💥</button><button class="btn sm" onclick="_eqLive&&_eqLive.act('buff')">✨</button></div><div class="eqgrid">${eq}</div>
       <div style="font-size:12px;margin-top:8px;text-align:left" class="info-box"><div>⚔ ATK <b style="color:#ffd23a">${fmt(S.atk)}</b> · 🛡 DEF <b style="color:#ffd23a">${fmt(S.def)}</b></div><div>🎯 คริ <b style="color:#ffd23a">${S.critChance.toFixed(1)}%</b> x${S.critDmgMult}</div><div>⚡ ความเร็วตี x${S.atkSpeedMult.toFixed(2)} · 👟 ${S.moveSpeed}</div></div></div>
       <div style="flex:1;min-width:260px"><div class="tabs" style="flex-wrap:wrap;margin-bottom:4px">${fb('r', 'all', 'ทุกเกรด')}${RARITY_ORDER.map(r => fb('r', r, RARITY[r].thLabel)).join('')}</div><div class="tabs" style="flex-wrap:wrap;margin-bottom:6px">${fb('s', 'all', 'ทุกช่อง')}${SLOTS5.map(s => fb('s', s, SLOT_TH[s])).join('')}</div>
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px"><span>กระเป๋า ${S.bag.length}/60 (เรียงของดีสุดก่อน)</span><span style="display:flex;gap:6px"><button class="btn sm" onclick="sellUI=!sellUI;renderPanel()">🔍 ขายตามตัวกรอง</button><button class="btn sm red" onclick="sellAll('common')">ขายของทั่วไปทั้งหมด</button></span></div>${sellUI ? sellFilterHTML() : ''}<div class="grid">${inv}</div><div class="info-box" style="margin-top:10px">${info}</div></div></div></div>`;
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px"><span>กระเป๋า ${S.bag.length}/${bagCap()} (เรียงของดีสุดก่อน)</span><span style="display:flex;gap:6px"><button class="btn sm" onclick="sellUI=!sellUI;renderPanel()">🔍 ขายตามตัวกรอง</button><button class="btn sm red" onclick="sellAll('common')">ขายของทั่วไปทั้งหมด</button></span></div>${sellUI ? sellFilterHTML() : ''}<div class="grid">${inv}</div><div class="info-box" style="margin-top:10px">${info}</div></div></div></div>`;
   } else if (curPanel === 'char') {
     const row = (k, nm, d) => `<div class="row"><div class="k"><b>${nm}</b><div style="font-size:11px;color:#a99a80">${d}</div></div><div class="stat-v">${S.stats[k]}</div><button class="btn sm" ${S.statPoints ? '' : 'disabled'} onclick="addStat('${k}',1)">+1</button><button class="btn sm" ${S.statPoints >= 5 ? '' : 'disabled'} onclick="addStat('${k}',5)">+5</button></div>`;
     const subs = Object.entries(S.subStats).filter(([, v]) => v > 0).map(([k, v]) => `<div class="row"><span class="k">${esc(XEQ.SUBSTAT_META[k].thName)}</span><b>${v}%</b></div>`).join('') || '<div style="color:#8d7d64">ยังไม่มีออฟชั่นรอง (ได้จากอุปกรณ์/สัตว์เลี้ยง)</div>';
@@ -16516,7 +16516,7 @@ function helpHTML() { return `<div class="keys"><b style="color:var(--gold)">ค
 window.selEq = sl => { if (!S.equip[sl]) return; selItem = { eq: sl }; renderPanel(); };
 window.selInv = i => { selItem = { inv: i }; renderPanel(); };
 window.equipSel = () => { const it = S.bag[selItem.inv]; if (!it) return; const old = S.equip[it.slot]; S.equip[it.slot] = it; S.bag.splice(selItem.inv, 1); if (old) S.bag.push(old); selItem = { eq: it.slot }; recalc(); sfx('ui'); renderPanel(); };
-window.unequip = () => { const sl = selItem.eq; if (sl === 'weapon' || sl === 'armor') return; if (S.bag.length >= 60) return toast('กระเป๋าเต็ม'); S.bag.push(S.equip[sl]); S.equip[sl] = null; selItem = null; recalc(); renderPanel(); };
+window.unequip = () => { const sl = selItem.eq; if (sl === 'weapon' || sl === 'armor') return; if (S.bag.length >= bagCap()) return toast('กระเป๋าเต็ม'); S.bag.push(S.equip[sl]); S.equip[sl] = null; selItem = null; recalc(); renderPanel(); };
 window.sellSel = () => { const it = S.bag[selItem.inv]; if (!it) return; S.gold += BAL.sellValue(it); S.bag.splice(selItem.inv, 1); selItem = null; sfx('coin'); renderPanel(); };
 let sellUI = false;
 const SELL_DEF = () => ({ r: { common: 1, rare: 0, epic: 0, legendary: 0 }, s: { weapon: 1, armor: 1, ring: 1, belt: 1, boots: 1, helmet: 1, gloves: 1, necklace: 1 }, lv: 999, weaker: 0, other: 0, keepEnh: 1, el: 'all' });
@@ -16545,7 +16545,7 @@ window.setPet = id => { S.activePetId = id; recalc(); toast('🐾 เรีย�
 window.enhancePet = () => { const ap = activePet(); if (!ap) return; const c = BAL.petCost(ap); if (S.gold < c) return; S.gold -= c; const r = XR.enhancePetWithSubStat(ap); recalc(); sfx('lvl'); toast(`✨ ${ap.name} +${r.newPlus}! ${r.summary || ''}`); renderPanel(); };
 window.travel = id => { closePanel(); if (MAP.id === id) return; const d = mapDef(id); changeMap(id, d.start[0], d.start[1]); };
 window.buy = k => { const cost = k === 'chest' ? BAL.chestPrice() : BAL.potPrice(); if (S.gold < cost) return toast('ทองไม่พอ');
-  if (k === 'chest' && S.bag.length >= 60) return toast('กระเป๋าเต็ม'); S.gold -= cost;
+  if (k === 'chest' && S.bag.length >= bagCap()) return toast('กระเป๋าเต็ม'); S.gold -= cost;
   if (k === 'hp') S.hpPots += 3; else if (k === 'sp') S.spPots += 3; else { const it = genGear(S.level, typeof itmChestRarity === 'function' ? itmChestRarity() : 'rare'); S.bag.push(it); toast(`🎁 ได้รับ <span style="color:${RARITY[it.rarity].color}">[${RARITY[it.rarity].thLabel}] ${esc(it.name)}</span>`); sfx('lvl'); }
   sfx('coin'); renderPanel(); };
 window.enhance = sl => { const it = S.equip[sl]; if (!it || it.plus >= 15) return; const c = BAL.upgradeCost(it); if (S.gold < c) return; S.gold -= c; const r = XR.enhanceItemWithMilestone(it); if (typeof daily === 'function') daily('enhance'); recalc(); sfx('lvl');
@@ -16696,7 +16696,7 @@ function advanceStory() { ensureStory(); const st = S.story; stepReward();
   if (st.ch < 0) { st.ch = 0; st.step = 0; st.prog = 0; }
   else if (st.step < 4) { st.step++; st.prog = 0; }
   else { // chapter complete
-    const gems = 40 + st.ch * 10; S.gems += gems; const rar = st.ch >= 5 ? 'legendary' : 'epic'; const it = genGear(Math.max(S.level, CHAPTERS[st.ch].a * 1.3), rar); if (S.bag.length < 60) S.bag.push(it); else S.gold += 5000;
+    const gems = 40 + st.ch * 10; S.gems += gems; const rar = st.ch >= 5 ? 'legendary' : 'epic'; const it = genGear(Math.max(S.level, CHAPTERS[st.ch].a * 1.3), rar); if (S.bag.length < bagCap()) S.bag.push(it); else S.gold += 5000;
     toast(`🏆 จบบทที่ ${st.ch + 1}! ได้รับ 💎${gems} และ ${RARITY[rar].thLabel}: ${it.name}`); if (typeof achCheck === 'function') achCheck();
     if (st.ch >= CHAPTERS.length - 1) { st.done = true; bigMsg('THE END', 'จบเนื้อเรื่องหลัก — ขอบคุณที่ร่วมผจญภัย!'); } else { st.ch++; st.step = 0; st.prog = 0; } }
   saveGame(true); markMenus(); setTimeout(() => storyCheckPassive(), 50);
@@ -16795,7 +16795,7 @@ function ensureDaily() { const d = today(); if (S.daily && S.daily.date === d) r
   for (let i = 0; i < 4; i++) { const m = pool.splice(Math.floor(R() * pool.length), 1)[0]; list.push({ ...m, prog: 0, claimed: false }); } S.daily = { date: d, list, bonus: false }; }
 function daily(k, v = 1) { if (!S.daily) return; ensureDaily(); for (const m of S.daily.list) if (m.k === k && m.prog < m.n) { m.prog = Math.min(m.n, m.prog + v); if (m.prog >= m.n) toast(`📅 ภารกิจรายวันสำเร็จ: ${m.t} — ไปรับรางวัลที่กระดานภารกิจ`); } }
 function claimDaily(i) { const m = S.daily.list[i]; if (!m || m.claimed || m.prog < m.n) return; m.claimed = true; const g = Math.round(300 + S.level * 60), x = Math.round(S.expNext * .2); S.gold += g; S.gems += 10; gainExp(x); toast(`✅ +${fmt(g)} G · 💎10 · +${fmt(x)} EXP`); sfx('lvl');
-  if (!S.daily.bonus && S.daily.list.every(o => o.claimed)) { S.daily.bonus = true; S.gems += 40; S.dailyDays++; const it = genGear(S.level, 'epic'); if (S.bag.length < 60) S.bag.push(it); toast(`🎁 ครบทุกภารกิจวันนี้! 💎40 + ${it.name}`); } renderPanel(); markMenus(); }
+  if (!S.daily.bonus && S.daily.list.every(o => o.claimed)) { S.daily.bonus = true; S.gems += 40; S.dailyDays++; const it = genGear(S.level, 'epic'); if (S.bag.length < bagCap()) S.bag.push(it); toast(`🎁 ครบทุกภารกิจวันนี้! 💎40 + ${it.name}`); } renderPanel(); markMenus(); }
 // ---------- achievements & titles ----------
 const ACH = [
   { id: 'k100', n: 'นักล่ามือใหม่', d: 'กำจัดมอนสเตอร์ 100 ตัว', c: () => S.kills >= 100, b: { atk: .02 } }, { id: 'k1000', n: 'นักล่าพันศพ', d: 'กำจัดมอนสเตอร์ 1,000 ตัว', c: () => S.kills >= 1000, b: { atk: .04 } },
@@ -16820,7 +16820,7 @@ let GACHA_LAST = [];
 window.gachaPull = (n, gold) => { const costG = gachaGold() * n, costD = n === 10 ? 270 : 30 * n; if (gold ? S.gold < costG : S.gems < costD) { toast(gold ? 'ทองไม่พอ' : 'อัญมณีไม่พอ'); return; } if (gold) S.gold -= costG; else S.gems -= costD;
   GACHA_LAST = []; for (let i = 0; i < n; i++) { let k = gachaRoll(); if (n === 10 && i === 9 && !GACHA_LAST.some(o => o.k === 'epic' || o.k === 'legendary' || o.k === 'pet')) k = 'epic';
     if (k === 'pet') { const pt = newPet(null, rollPetRank(Math.random() < .25)); S.pets.push(pt); GACHA_LAST.push({ k, pet: pt }); }
-    else { const it = genGear(Math.max(1, S.level + randi(-1, 2)), k); if (S.bag.length < 60) S.bag.push(it); else S.gold += BAL.sellValue(it); GACHA_LAST.push({ k, it }); } }
+    else { const it = genGear(Math.max(1, S.level + randi(-1, 2)), k); if (S.bag.length < bagCap()) S.bag.push(it); else S.gold += BAL.sellValue(it); GACHA_LAST.push({ k, it }); } }
   S.gachaCount += n; daily('gacha', n); achCheck(); sfx(GACHA_LAST.some(o => o.k === 'legendary' || o.k === 'pet') ? 'lvl' : 'magic'); renderPanel(); saveGame(true); };
 // ---------- pet trainer ----------
 window.trainPet = () => { const p = activePet(); if (!p) return; const c = Math.round(120 + p.level * 60); if (S.gold < c) return toast('ทองไม่พอ'); S.gold -= c; const r = XR.applyPetExpGain(p, 60 + S.level * 3); toast(`🐾 ${p.name} ฝึกเสร็จ! +EXP${r.levelsGained ? ` · เลเวลอัปเป็น Lv.${p.level}` : ''}`); recalc(); renderPanel(); };
@@ -16839,7 +16839,7 @@ function towerStart(floor) { G.tower = { floor, state: 'fight', t: 0 }; const L 
   bigMsg(`ชั้น ${floor}`, boss ? '👑 ชั้นผู้พิทักษ์!' : `มอนสเตอร์ Lv.${L} × ${n}`); }
 function towerUpdate(dt) { const T = G.tower; if (!T || !MAP.def.tower) return; T.t += dt;
   if (T.state === 'fight' && T.t > 1 && alive().length === 0) { T.state = 'clear'; T.t = 0; const f = T.floor, gold = Math.round(200 + f * 90 + S.level * 20), gems = f % 5 === 0 ? 25 : 3; S.gold += gold; S.gems += gems; if (f > S.towerBest) S.towerBest = f;
-    if (f % 5 === 0) { const it = genGear(Math.max(S.level, f * 1.3), f >= 25 ? 'legendary' : 'epic'); if (S.bag.length < 60) S.bag.push(it); toast(`🎁 ของรางวัลชั้นผู้พิทักษ์: ${it.name}`); }
+    if (f % 5 === 0) { const it = genGear(Math.max(S.level, f * 1.3), f >= 25 ? 'legendary' : 'epic'); if (S.bag.length < bagCap()) S.bag.push(it); toast(`🎁 ของรางวัลชั้นผู้พิทักษ์: ${it.name}`); }
     daily('tower'); achCheck(); S.hp = Math.min(S.maxHp, S.hp + S.maxHp * .3); S.sp = Math.min(S.maxSp, S.sp + S.maxSp * .3); bigMsg(`ชั้น ${f} ผ่านแล้ว!`, `+${fmt(gold)} G · 💎${gems} · สถิติ ${S.towerBest}`); sfx('lvl'); saveGame(true); }
   if (T.state === 'clear' && T.t > 3) towerStart(T.floor + 1); }
 // ---------- town life: villagers & ranch pets ----------
@@ -20004,7 +20004,7 @@ function itmInvPanel() {
     <div class="stg">${stat('⚔', 'ATK', fmt(S.atk))}${stat('🛡', 'DEF', fmt(S.def))}${stat('❤', 'HP', fmt(S.maxHp))}${stat('🎯', 'คริ', S.critChance.toFixed(1) + '%')}${stat('💥', 'แรงคริ', 'x' + S.critDmgMult)}${stat('⚡', 'เร็วตี', 'x' + S.atkSpeedMult.toFixed(2))}</div></div>`;
   S.bag = XR.sortBagByBest(S.bag); const fresh = new Set(S.bag.filter(it => !it.seen)); S.bag.forEach(it => it.seen = 1);
   const tb = (k, l) => `<button class="${ITM.tab === k ? 'on' : ''}" onclick="ITM.tab='${k}';selItem=null;renderPanel()">${l}</button>`;
-  const tabs = `<div class="tabs">${tb('gear', `อุปกรณ์ ${S.bag.length}/60`)}${tb('mats', 'วัตถุดิบ')}${tb('sets', 'ชุดเซ็ต')}</div>`;
+  const tabs = `<div class="tabs">${tb('gear', `อุปกรณ์ ${S.bag.length}/${bagCap()}`)}${tb('mats', 'วัตถุดิบ')}${tb('sets', 'ชุดเซ็ต')}${bagBuyHTML()}</div>`;
   let body = '';
   if (ITM.tab === 'mats') body = `<div class="matg">${Object.keys(ITM.MATS).map(k => `<div class="matc" style="--rc:${ITM.MATS[k].c}"><div class="es bc" style="--rc:${ITM.MATS[k].c}">${itmIconHTML(ITM.MATS[k].ic)}<span class="pl">${M[k] || 0}</span></div><div><b style="color:${ITM.MATS[k].c}">${ITM.MATS[k].n}</b><small>${ITM.MATS[k].d}</small></div></div>`).join('')}</div>
       <div class="info-box" style="margin-top:8px;font-size:12px;min-height:0">หินตีบวกได้จาก <b>มอนสเตอร์ · บอส · ย่อยอุปกรณ์ที่ไม่ใช้</b> และซื้อได้ที่โรงตีเหล็ก<div class="acts"><button class="btn sm gold" onclick="itmGoSmith()">⚒️ ไปโรงตีเหล็ก</button></div></div>`;
@@ -20794,6 +20794,208 @@ function camClamp() {
   const db = unprojD(VH); if (isFinite(db) && mh + A > db * 2.2) G.cam.y = Math.min(G.cam.y, mh + A - db);
 }
 
+// ================= v12: element-coloured skill icons + names · bag expansion · painted monster strikes · painted hero select + hexagon stats =================
+// ---- 1) weapon element (great sword / dual blades / hammer / spear): the skill icons take the element's colour and the skill names its epithet ----
+const WEL_SUF = { fire: 'เพลิง', ice: 'เหมันต์', lightning: 'อัสนี', wind: 'วายุ', water: 'วารี', light: 'ศักดิ์สิทธิ์', dark: 'ทมิฬ', earth: 'ศิลา', poison: 'พิษ' };
+function skiTinted(cls, el) {
+  const key = cls + el; if (SKI.tintKey === key && SKI.tintC) return SKI.tintC;
+  const row = SKI.cls.indexOf(cls), A = SKI.A, c = SKI.tintC || document.createElement('canvas'); c.width = A.naturalWidth || A.width; c.height = (row + 1) * 160;
+  const g = c.getContext('2d'), y = row * 160, col = (ELEM[el] || {}).color || '#ffffff';
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height); g.drawImage(A, 0, y, c.width, 160, 0, y, c.width, 160);
+  g.globalCompositeOperation = 'hue'; g.fillStyle = col; g.fillRect(0, y, c.width, 160);                     // repaint every coloured stroke in the element's hue
+  g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .5; g.fillRect(0, y, c.width, 160);             // and let steel / white pick up a little of it
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; SKI.tintKey = key; return SKI.tintC = c;
+}
+{ const _skp = skPaint; skPaint = function (cls, key, round, ck) {
+    let el = 'physical'; try { if (WEL_CLS[cls] && typeof S !== 'undefined' && S && S.cls === cls) el = wpnEl(); } catch (e) { }
+    if (el === 'physical' || !SKI.ready || !WEL_SUF[el]) return _skp.apply(this, arguments);
+    const A0 = SKI.A; try { SKI.A = skiTinted(cls, el); return _skp.apply(this, arguments); } catch (e) { SKI.A = A0; return _skp.apply(this, arguments); } finally { SKI.A = A0; } }; }
+function welNames(cls, el) {
+  const suf = WEL_SUF[el] || '', X = XC(cls); if (!X) return;
+  const set = (o, k) => { if (!o || typeof o[k] !== 'string') return; const b = '_' + k + '0'; if (o[b] == null) o[b] = o[k]; o[k] = o[b] + suf; };
+  for (const sk of X.skills || []) { set(sk, 'name'); set(sk, 'shortName'); for (const f of sk.forms || []) set(f, 'name'); }
+  for (const r of (typeof RSK !== 'undefined' && RSK[cls]) || []) set(r, 'name');
+}
+{ const _wes = wpnElSync; wpnElSync = function () { _wes.apply(this, arguments);
+    try { if (typeof S === 'undefined' || !S || !WEL_CLS[S.cls]) return; const el = wpnEl(), k = S.cls + ':' + el; if (wpnElSync.k === k) return; wpnElSync.k = k;
+      welNames(S.cls, el); for (const c in SA_CACHE) if (c.indexOf(S.cls) === 0) delete SA_CACHE[c];
+      if (document.getElementById('bAtk') && typeof setupSkillButtons === 'function') setupSkillButtons(); } catch (e) { console.warn('wel sync', e); } }; }
+
+// ---- 2) bag: 60 slots, +10 per purchase up to 200 ----
+function bagCap() { try { return Math.max(60, Math.min(200, (S && S.bagCap) || 60)); } catch (e) { return 60; } }
+function bagCost() { return 500 * (Math.round((bagCap() - 60) / 10) + 1); }
+window.buyBag = function () {
+  const cap = bagCap(); if (cap >= 200) return toast('🎒 กระเป๋าขยายเต็มแล้ว (200 ช่อง)');
+  const c = bagCost(); if (S.gold < c) return toast(`ทองไม่พอ — ขยายกระเป๋าต้องใช้ ${fmt(c)} G`);
+  S.gold -= c; S.bagCap = Math.min(200, cap + 10); try { sfx('ui'); } catch (e) { } toast(`🎒 ขยายกระเป๋าเป็น ${S.bagCap} ช่อง`); try { saveGame(true); } catch (e) { } try { renderPanel(); } catch (e) { }
+};
+function bagBuyHTML() { const cap = bagCap(); return cap >= 200 ? `<span class="bagx max">🎒 ${cap} ช่อง · สูงสุดแล้ว</span>` : `<button class="bagx" onclick="buyBag()">➕ ขยาย +10 ช่อง · ${fmt(bagCost())} G</button>`; }
+{ const st = document.createElement('style'); st.textContent = `.tabs .bagx{margin-left:auto;flex:0 0 auto;font:700 11px 'Noto Sans Thai',sans-serif;color:#ffe9a8;background:linear-gradient(#5a3d12,#3a2609);border:1px solid #c9973a;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.tabs span.bagx.max{color:#9be7a8;border-color:#3f8a52;background:#12301c}
+.cs3stage{position:relative}
+.cs12art{position:absolute;inset:1.5% 3%;display:flex;align-items:center;justify-content:center;opacity:0;transform:translateY(10px) scale(.975);transition:opacity .35s,transform .35s;pointer-events:none}
+.cs12art.in{opacity:1;transform:none}
+.cs12art img{height:100%;max-width:100%;object-fit:contain;border-radius:18px;border:2px solid color-mix(in srgb,var(--c,#f0cd72) 62%,#fff 12%);box-shadow:0 0 0 1px #000a,0 18px 48px #000c,0 0 70px color-mix(in srgb,var(--c,#f0cd72) 38%,transparent)}
+#cs3bg.cs12bg{background-image:var(--bg12)!important;background-size:cover!important;background-position:50% 22%!important;filter:blur(16px) brightness(.46) saturate(1.15);transform:scale(1.14)}
+.cs12hexw{display:flex;justify-content:center;margin:0}
+.cs12hex{height:clamp(104px,27vh,200px);width:auto;max-width:100%;overflow:visible}
+.cs12hex text{font:700 10.5px 'Noto Sans Thai',sans-serif;fill:#e9dfc8;text-anchor:middle}
+.cs12hex text.v{font:800 10px Georgia,serif;fill:#fff3c4}
+body.pt .cs12hex{height:152px}`; document.head.appendChild(st); }
+
+// ---- 3) monster strikes: painted slash / claw / thrust sprites (the same sheet the heroes use) instead of the thin procedural lines ----
+function drawStrikePainted(g, o) {
+  const KIND = { sword: ['slashB', 1], axe: ['slashB', 1.18], scythe: ['slashA', 1.2], tentacle: ['slashA', 1.05], claw: ['claw', 1], bite: ['cross', .8], sting: ['thrust', 1.05], tongue: ['thrust', 1.2], bandage: ['thrust', 1.2], slam: ['shock', 1.25], stampede: ['burst', 1.1], web: ['swirl', 1], wail: ['shock', .85] };
+  const K2 = KIND[o.kind] || KIND.sword, tex = K2[0]; if (!FX3.tex[tex]) return false;
+  const u = Math.max(0, Math.min(1, 1 - o.life / o.maxLife)), a = o.angle, R = Math.max(46, o.range) * K2[1], col = o.color || '#ffffff';
+  const fade = u < .1 ? u / .1 : Math.pow(1 - (u - .1) / .9, 1.3), ease = 1 - Math.pow(1 - Math.min(1, u / .42), 3);
+  if (o._s == null) o._s = Math.random() < .5 ? -1 : 1;
+  const cI = tinted(tex, col), wI = tinted(tex, '#ffffff'), dx = Math.cos(a), dy = Math.sin(a);
+  const put = (im, s, al) => { g.globalAlpha = Math.max(0, Math.min(1, al)); g.drawImage(im, -s / 2, -s / 2, s, s); };
+  g.save(); g.globalCompositeOperation = 'lighter';
+  try {
+    if (tex === 'slashA' || tex === 'slashB') {           // crescent: bulge points along the attack, sweeping across it
+      const s = R * 1.6 * (.82 + .26 * ease); g.translate(o.x + dx * R * .42, o.y + dy * R * .42); g.rotate(a); g.scale(1, o._s);
+      g.save(); g.rotate(-Math.PI / 4 + (ease - 1) * .95); put(cI, s * 1.04, fade * .5); g.restore();          // trailing after-image
+      g.rotate(-Math.PI / 4 + (ease - .55) * 1.25); put(cI, s * 1.08, fade * .95); put(wI, s * .96, fade * .55);
+    } else if (tex === 'thrust') {                        // stab: shoots out along the attack
+      const s = R * 1.45; g.translate(o.x + dx * R * (.15 + .55 * ease), o.y + dy * R * (.15 + .55 * ease)); g.rotate(a + Math.PI / 4); g.scale(.9 + .25 * ease, .9 + .25 * ease);
+      put(cI, s * 1.1, fade * .95); put(wI, s * .96, fade * .55);
+    } else if (tex === 'claw') {                          // three rakes across the target
+      const s = R * 1.7 * (.75 + .35 * ease); g.translate(o.x + dx * R * .5, o.y + dy * R * .5); g.rotate(a + Math.PI * .75); g.scale(1, o._s);
+      put(cI, s * 1.1, fade * .95); put(wI, s, fade * .85);
+    } else if (tex === 'cross') {                         // bite: jaws snapping shut
+      const s = R * 1.5 * (1.25 - .4 * ease); g.translate(o.x + dx * R * .52, o.y + dy * R * .52); g.rotate(a);
+      put(cI, s * 1.12, fade * .95); put(wI, s, fade * .85);
+    } else {                                              // slam / stampede / web / wail: ground burst under the blow
+      const s = R * 2.1 * (.45 + .75 * ease); g.translate(o.x + dx * R * (tex === 'shock' ? .1 : .4), o.y + dy * R * (tex === 'shock' ? .1 : .4) + (tex === 'shock' ? 28 : 0)); if (tex === 'shock') g.scale(1, .55); g.rotate(tex === 'swirl' ? 0 : u * 1.2);
+      put(cI, s * 1.08, fade * .9); put(wI, s, fade * .7);
+    }
+  } finally { g.restore(); g.globalAlpha = 1; }
+  return true;
+}
+{ const _ms = XVFX.drawMonsterStrikeFx; XVFX.drawMonsterStrikeFx = function (ctx, o) { try { if (VFX.ready && FX3.tex && FX3.tex.slashB && drawStrikePainted(ctx, o)) return; } catch (e) { } return _ms.apply(this, arguments); }; }
+// rigid monsters (no skeleton): the wind-up crouches and pulls back, the blow snaps forward with a hop and a stretch, walking bobs
+m3eMatsRigid = function (m, e, T) {
+  const D = m.D, ph = T * (D.swaySp || 2) + (e.animT || 0), moving = Math.hypot(e.mvx || 0, e.mvy || 0) > 12, L = D.lean ?? .4;
+  if (m._wN == null) m._wN = ((m3Get(D.key) || {}).wN) || .6;
+  let roll = Math.sin(ph) * (D.sway ?? .04) + (moving ? Math.sin((e.walkPh || T * 8) * 2) * (D.wob ?? .06) : 0), lean = 0, y = 0, z = 0, sy = 1, sx = 1;
+  if (moving && !D.hover) y += Math.abs(Math.sin(e.walkPh || T * 8)) * (D.bob ?? .035);
+  if (e.attackAnim > 0) { const u = 1 - e.attackAnim / (e.attackAnimMax || 1), k = u < .22 ? 1 - Math.pow(1 - u / .22, 3) : 1 - sstep((u - .22) / .78);
+    lean += k * L * 1.25; z += k * Math.max(0, Math.min(.26, .97 - m._wN)); y += Math.sin(Math.min(1, u / .45) * Math.PI) * .1; sy *= 1 + k * .1; sx *= 1 - k * .05; }
+  else if (e.telegraphTimer > 0) { const k = sstep(1 - e.telegraphTimer / (e.telegraphMax || 1)); lean -= k * L * .7; z -= k * Math.max(0, Math.min(.1, .97 - m._wN)); sy *= 1 - k * .13; sx *= 1 + k * .07; roll += Math.sin(T * 46) * k * .025; }
+  const hov = D.hover ? (Math.sin(T * 2.6 + (e.animT || 0)) * .5 + .5) * D.hover : 0;
+  trs(m.mats, 0, [0, hov + y, z], qmul(qax(1, 0, 0, lean), qax(0, 0, 1, roll)));
+  const M = m.mats; for (let i = 0; i < 3; i++) { M[i] *= sx; M[4 + i] *= sy; M[8 + i] *= sx; }
+};
+
+// ---- 4) hero select: painted character art instead of the 3D model, six-axis ability chart instead of the bars ----
+window.CS12 = true;
+const CS12_EX = { greatsword: [88, 40], dual: [52, 38], gunner: [46, 96], mage: [40, 94], hammer: [98, 34], spear: [72, 64], fist: [66, 30], healer: [86, 70] };   // [HP, range]
+function cs12Art(cls, face) { const R = (window.M3REG || {}).cls_art; return R && R[face ? 'face' : 'full'] ? R[face ? 'face' : 'full'][cls] : null; }
+function cs12Hex(x, cls, col) {
+  const r = x.ratings || {}, ex = CS12_EX[cls] || [60, 50], ax = [['ATK', r.atk], ['CRIT', r.crit], ['SPD', r.spd], ['ระยะ', ex[1]], ['DEF', r.def], ['HP', ex[0]]];
+  const cx = 125, cy = 100, R = 62, pt = (i, k) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k]; }, P = (i, k) => pt(i, k).map(v => v.toFixed(1)).join(',');
+  const ring = k => `<polygon points="${ax.map((_, i) => P(i, k)).join(' ')}" fill="${k === 1 ? 'rgba(10,8,14,.55)' : 'none'}" stroke="rgba(255,236,190,${k === 1 ? .55 : .16})" stroke-width="${k === 1 ? 1.4 : 1}"/>`;
+  const spokes = ax.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 1)[0].toFixed(1)}" y2="${pt(i, 1)[1].toFixed(1)}" stroke="rgba(255,236,190,.14)"/>`).join('');
+  const poly = ax.map((a, i) => P(i, Math.max(.12, (a[1] || 0) / 100))).join(' ');
+  const dots = ax.map((a, i) => { const p = pt(i, Math.max(.12, (a[1] || 0) / 100)); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${col}" stroke-width="1.4"/>`; }).join('');
+  const labels = ax.map((a, i) => { const p = pt(i, 1.27); return `<text x="${p[0].toFixed(1)}" y="${(p[1] - 1).toFixed(1)}">${a[0]}</text><text class="v" x="${p[0].toFixed(1)}" y="${(p[1] + 10).toFixed(1)}">${a[1] || 0}</text>`; }).join('');
+  return `<svg class="cs12hex" viewBox="0 0 250 200" xmlns="http://www.w3.org/2000/svg">${ring(1)}${ring(.75)}${ring(.5)}${ring(.25)}${spokes}<polygon points="${poly}" fill="${col}" fill-opacity=".42" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>${dots}${labels}</svg>`;
+}
+function cs12() {
+  const info = $('cs3info'), stage = document.querySelector('#cs3 .cs3stage'); if (!info || !stage) return; const x = XC(selCls), c = CLASSES[selCls];
+  const bars = info.querySelectorAll('.cs3stat'); if (bars.length) { const d = document.createElement('div'); d.className = 'cs12hexw'; d.innerHTML = cs12Hex(x, selCls, c.color); bars[0].before(d); bars.forEach(b => b.remove()); }
+  const u = cs12Art(selCls); if (!u) return;                                     // no art loaded: the old 3D stage stays
+  try { if (_selLive) { _selLive.stop(); _selLive = null; } } catch (e) { }
+  const cv = $('selStage'); if (cv) cv.style.display = 'none'; const ps = $('cs3poses'); if (ps) ps.style.display = 'none';
+  let a = $('cs12art'); if (!a) { a = document.createElement('div'); a.id = 'cs12art'; a.className = 'cs12art'; a.innerHTML = '<img alt="">'; stage.appendChild(a); }
+  const im = a.querySelector('img'); a.style.setProperty('--c', c.color);
+  if (im.dataset.k !== selCls) { im.dataset.k = selCls; a.classList.remove('in'); im.onload = () => a.classList.add('in'); im.src = u; if (im.complete) a.classList.add('in'); }
+  document.querySelectorAll('#cs3roster .cs3c').forEach(el => { const f = cs12Art(el.dataset.k, 1); if (f) { el.style.backgroundImage = `url(${f})`; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = '50% 30%'; } });
+  const bg = $('cs3bg'); if (bg) { bg.style.setProperty('--bg12', `url(${u})`); bg.classList.add('cs12bg'); }
+}
+// (called from inside buildSelect — see patch.py — so the 3D stage is never started when the art is there)
+
+// ================= SANCTUM / TRIAL TOWER ART (Tripo, 2026-12-02): painted rune pillars, statues, braziers, crystals, arches + flagstone / rune tiles / lava / obsidian =================
+// M3REG.sanctum_art = { img: 4×4 keyed prop atlas (256 px cells), meta: [{x,y,w,h,bx,by}], tex: 2×2 seamless 512 px textures (flagstone, rune tiles, lava, obsidian) }
+const SA = { ready: false, loading: false, S: [] };
+// rune pillar, broken pillar, blue brazier, standing torch / gargoyle, knight statue, crystals, eye obelisk / arch, rubble, hanging cage, tomes / skulls, urns, chained altar, rune stone
+const SA_H = [150, 86, 96, 122, 128, 138, 96, 134, 152, 72, 126, 64, 44, 54, 84, 46];
+function saSprite(im, m, i) {
+  const k = SA_H[i] / m.h, padR = Math.ceil(m.w * .2), c = document.createElement('canvas'); c.width = m.w + padR; c.height = m.h + 8; const g = c.getContext('2d');
+  const rx = m.w * .46, cx = m.bx + m.w * .1, cy = m.by;
+  g.save(); g.translate(cx, cy); g.scale(1, .28); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, 'rgba(6,2,12,.6)'); gr.addColorStop(.6, 'rgba(6,2,12,.34)'); gr.addColorStop(1, 'rgba(6,2,12,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+  g.drawImage(im, m.x, m.y, m.w, m.h, 0, 0, m.w, m.h);
+  c._ox = m.bx * k; c._oy = m.by * k; c._dw = c.width * k; c._dh = c.height * k; c._sh = c; c._k = k; return c;
+}
+function saLoad() {
+  if (SA.ready || SA.loading) return; const R = m3Get('sanctum_art'); if (!R) { if ((SA.tries = (SA.tries || 0) + 1) < 200) setTimeout(saLoad, 500); return; } SA.loading = true; let left = 2;
+  const done = () => { if (--left) return; try { saInstall(); SA.ready = true; if (typeof MAP !== 'undefined' && MAP && MAP._saPend) { MAP._saPend = 0; saGround(MAP); } } catch (e) { console.warn('sanctumart', e); } };
+  const ld = (src, fn) => { const im = new Image(); im.onload = () => { try { fn(im); } catch (e) { console.warn('sanctumart', e); } done(); }; im.onerror = done; im.src = src; };
+  ld(R.img, im => { SA.S = R.meta.map((m, i) => saSprite(im, m, i)); });
+  ld(R.tex, im => { ['sfloor', 'srune', 'slava', 'sobs'].forEach((k, i) => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(im, (i % 2) * 512, (i >> 1) * 512, 512, 512, 0, 0, 512, 512); MA.tex[k] = c; }); });
+}
+function saInstall() {
+  const S = SA.S; if (S.length < 16 || !S.every(Boolean)) return;
+  OBS.sanctum = S.slice(); SWAY.sanctum = []; GLOWOBS.sanctum = ['#ff4a3a', null, '#7f9bff', '#ffb45a', null, null, '#ff4a6a', '#a070ff', null, null, null, '#ffcf7a', null, null, '#ff5a4a', '#ff8a4a'];
+  MA.stump.sanctum = [S[12], S[13], S[15], S[11], S[12], S[13]];
+}
+// walls read as colonnades, crystal outcrops and collapsed masonry; statues, braziers, torches, arches, cages and altars stand on the front edge of a wall
+function saAssign(M) {
+  const w = M.w, h = M.h, T = M.t, V = M.v, N = daNoise(hashStr(M.id) + 7), R = mulberry(hashStr(M.id) + 53), L = 16, marks = [], lights = [];
+  const WALL = [0, 1, 0, 9, 0, 7, 1, 0], CRYS = [6, 9, 1, 6, 0, 9, 6, 1], COL = [0, 7, 0, 1, 0, 7, 9, 0];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (T[i] !== 1) continue;
+    const edge = Math.min(x, y, w - 1 - x, h - 1 - y), z = N(x / 7, y / 7) * .65 + N(x / 2.7 + 5, y / 2.7) * .35, front = y + 1 < h && T[i + w] !== 1;
+    let id; if (edge < 3 || z < .4) id = WALL[R() * WALL.length | 0]; else if (z < .6) id = CRYS[R() * CRYS.length | 0]; else id = COL[R() * COL.length | 0];
+    if (front && edge >= 2) {
+      if (R() < .2 && !lights.some(m => Math.abs(m[0] - x) < 4 && Math.abs(m[1] - y) < 3)) { id = R() < .5 ? 2 : 3; lights.push([x, y]); }
+      else if (R() < .16) { const mk = [4, 5, 8, 14, 10, 5, 4][R() * 7 | 0];
+        if (!marks.some(m => Math.abs(m[0] - x) < 5 && Math.abs(m[1] - y) < 4) && !marks.some(m => m[2] === mk && Math.abs(m[0] - x) < 16 && Math.abs(m[1] - y) < 12)) { id = mk; marks.push([x, y, mk]); } } }
+    V[i] = id + L * (R() * Math.floor((255 - id) / L) | 0); }
+}
+function saDecor(M) {
+  if (!M || !M.def || M.def.theme !== 'sanctum') return; try { saAssign(M); } catch (e) { console.warn('sanctum assign', e); }
+  const R = mulberry(hashStr(M.id) + 977), w = M.w, h = M.h, T = M.t, out = [], cap = Math.round(w * h / (M.def.tower ? 260 : 170));
+  const keep = [M.def.start].concat((M.def.portals || []).map(p => [p.x, p.y])); if (M.def.boss) keep.push([M.def.boss.x, M.def.boss.y]);
+  for (let n = 0; n < cap * 6 && out.length < cap; n++) {
+    const x = 3 + (R() * (w - 6) | 0), y = 3 + (R() * (h - 6) | 0), i = y * w + x; if (T[i] !== 0 || (M.g && M.g[i])) continue;
+    if (keep.some(k => k && Math.abs(k[0] - x) < 4 && Math.abs(k[1] - y) < 4)) continue; if (out.some(o => Math.abs(o.tx - x) < 4 && Math.abs(o.ty - y) < 4)) continue;
+    out.push({ k: 'mstump', th: 'sanctum', tx: x, ty: y, x: x * TILE + 24 + (R() - .5) * 20, y: y * TILE + 30 + (R() - .5) * 14, i: R() * 16 | 0, f: R() < .5, sc: .8 + R() * .3, ph: R() * 6 }); }
+  if (out.length) M.decor = (M.decor || []).concat(out);
+}
+function saGround(M) {
+  if (!M || !M.def || M.def.theme !== 'sanctum' || !M.ground) return; if (!SA.ready || !MA.tex.sfloor) { M._saPend = 1; saLoad(); return; }
+  const c = M.ground, g = c.getContext('2d'), W = c.width, H = c.height, GS = M.gs || 1, w = M.w, T = M.t;
+  const isL = (x, y) => x >= 0 && y >= 0 && x < w && y < M.h && T[y * w + x] === 2;
+  const V = maVar(M, 1.3, 12);
+  const full = (tex, ox, oy, op, a) => { const p = g.createPattern(tex, 'repeat'); g.save(); g.setTransform(1, 0, 0, 1, -(ox || 0), -(oy || 0)); g.globalCompositeOperation = op || 'source-over'; g.globalAlpha = a == null ? 1 : a; g.fillStyle = p; g.fillRect(ox || 0, oy || 0, W, H); g.restore(); };
+  const vary = a => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'soft-light'; g.globalAlpha = a; g.drawImage(V, 0, 0, W, H); g.restore(); };
+  const floor = maTex('sfloor', 300, GS), obs = maTex('sobs', 340, GS), rune = maTex('srune', 230, GS), lava = maTex('slava', 290, GS);
+  full(floor); vary(.5);
+  // polished obsidian courts in soft noise blobs
+  const N = daNoise(hashStr(M.id) + 41), om = maMask(M, (x, y, i) => T[i] === 0 && !(M.g && M.g[i]) && N(x / 6.5, y / 6.5) * .7 + N(x / 2.3 + 9, y / 2.3) * .3 > .63, 1.05, .45);
+  if (om._y1 >= 0) maLayer(g, M, [{ m: om }], (b, y0, h, W) => { maFill(b, obs, y0, h, W, 37 * GS, 11 * GS); }, 'source-over', .92);
+  // rune-inlaid walkways with a dark worn rim
+  if (M.g && M.g.some(v => v)) { const pm = maMask(M, (x, y, i) => M.g[i] && T[i] === 0, .86, .3), pr = maMask(M, (x, y, i) => M.g[i] && T[i] === 0, 1.12, .35);
+    maLayer(g, M, [{ m: pr }, { m: pm, op: 'destination-out' }], (b, y0, h, W) => { b.fillStyle = '#0a0612'; b.fillRect(0, 0, W, h); }, 'multiply', .5);
+    maLayer(g, M, [{ m: pm }], (b, y0, h, W) => { maFill(b, rune, y0, h, W); }, 'source-over', .96); }
+  // lava: scorched, glowing bank → molten pool with a bright near rim and a dark far lip
+  if (T.some(v => v === 2)) { const bank = maMask(M, isL, 1.5, .3), lm = maMask(M, isL, .92, .25, 1);
+    maLayer(g, M, [{ m: bank }, { m: lm, op: 'destination-out' }], (b, y0, h, W) => { b.fillStyle = '#1a0806'; b.fillRect(0, 0, W, h); }, 'multiply', .7);
+    maLayer(g, M, [{ m: bank }, { m: lm, op: 'destination-out' }], (b, y0, h, W) => { b.fillStyle = '#ff5a1e'; b.fillRect(0, 0, W, h); }, 'soft-light', .6);
+    maLayer(g, M, [{ m: lm }], (b, y0, h, W) => { maFill(b, lava, y0, h, W); }, 'source-over', 1);
+    maLayer(g, M, [{ m: lm }, { m: lm, op: 'destination-out', dy: -5 }], (b, y0, h, W) => { b.fillStyle = '#ffe9a0'; b.fillRect(0, 0, W, h); }, 'screen', .5);
+    maLayer(g, M, [{ m: lm }, { m: lm, op: 'destination-out', dy: 8 }], (b, y0, h, W) => { b.fillStyle = '#3a0a04'; b.fillRect(0, 0, W, h); }, 'multiply', .45); }
+  // cold violet grade
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .2; g.fillStyle = '#7a4cff'; g.fillRect(0, 0, W, H); g.restore();
+  if (MA.band) { MA.band.width = 0; MA.band = null; } V.width = V.height = 0;
+}
+{ const _pg = prerenderGround; prerenderGround = function (M) { _pg(M); try { saGround(M); } catch (e) { console.warn('sanctum ground', e); } };
+  const _bm = buildMap; buildMap = function () { const M = _bm.apply(this, arguments); try { saDecor(M); } catch (e) { console.warn('sanctum decor', e); } return M; };
+  saLoad(); }
+
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
 // D.two (both arms hold the stance). The stance is the class's guard frame (D.stance or D.idle).
@@ -21418,6 +21620,10 @@ function petMats(m, e, T) {
     if (mv) { const b = Math.sin(gp); if (b > 0) { ty = b * .15 * A; sy = 1 + b * .1 * A; } else { sy = 1 + b * .16 * A; } sx = sz = 1 / Math.sqrt(Math.max(.6, sy)); rx = .06 * A; }
     else { const b = Math.sin(ph * 4); sy = 1 + b * .06; sx = sz = 1 - b * .03; }
   }
+  if (sp === 'starfox') { const sw = mv ? Math.sin(gp * 2) * .62 * A : 0, k = mv ? .12 * A : 0; J.LegFL = { x: sw }; J.LegFR = { x: sw * .8 + k }; J.LegBL = { x: -sw }; J.LegBR = { x: -sw * .8 - k }; }
+  else if (sp === 'emberdrake') { J.Head = mv ? { x: -.1 } : { y: Math.sin(ph * .6) * .28, z: Math.sin(ph * .9) * .08 }; }
+  else if (sp === 'moonowl') { const f = mv ? Math.abs(Math.sin(gp)) * .6 * A : Math.max(0, Math.sin(ph * 1.3) - .78) * 1.8; J.WingL = { z: -f }; J.WingR = { z: f }; }
+  else { J.Top = mv ? { x: -Math.sin(gp) * .16 * A } : { x: Math.sin(ph * 4 + 1) * .05, z: Math.sin(ph * 3.1) * .05 }; }
   if (e.fetch) rx += .1;
   let R = PM4.mul(PM4.T(0, ty, 0), PM4.mul(PM4.R('x', rx), PM4.mul(PM4.R('z', rz), PM4.S(sx, sy, sz))));
   m.mats.set(R, 0);
@@ -21844,7 +22050,8 @@ function petEnt(c, pet) { let mp = _petEnts.get(c.canvas); if (!mp) _petEnts.set
     $('cs3info').querySelectorAll('.cs3sk button').forEach(b => b.onclick = () => { const s = x.skills[+b.dataset.i], f = s.forms ? s.forms[0] : s; showInfoPop(b, `<h5>${esc(f.name || s.name)}${s.isUltimate ? ' · อัลติเมท' : ''}</h5><div>${esc(f.desc || s.desc || '')}</div>`); });
     iconize($('cs3'));
     const cv = $('selStage'); const fit = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (r.width && cv.width !== Math.round(r.width * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); } }; fit();
-    if (!_selLive || !cv._live) { if (_selLive) _selLive.stop(); _selLive = liveRig(cv, () => ({ cls: selCls, look: { ...SEL_LOOK }, equip: null }), { bg: stageGlow, alive: () => !$('select').classList.contains('hidden'), get scale() { return cv.height / 235; }, y: .86 }); cv._live = 1; window.addEventListener('resize', fit); }
+    try { if (typeof cs12 === 'function') cs12(); } catch (e) { console.warn('cs12', e); }
+    if (!(window.CS12 && typeof cs12Art === 'function' && cs12Art(selCls)) && (!_selLive || !cv._live)) { if (_selLive) _selLive.stop(); _selLive = liveRig(cv, () => ({ cls: selCls, look: { ...SEL_LOOK }, equip: null }), { bg: stageGlow, alive: () => !$('select').classList.contains('hidden'), get scale() { return cv.height / 235; }, y: .86 }); cv._live = 1; window.addEventListener('resize', fit); }
     $('btnStart').onclick = () => { const n = ($('pnameIn').value || '').trim().slice(0, 12) || c.name; if (_selLive) { _selLive.stop(); _selLive = null; } newSave(selCls, n, { ...SEL_LOOK }); startGame(true); };
   };
 })();
