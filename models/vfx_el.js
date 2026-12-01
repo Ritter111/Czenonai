@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["vfx_el"] = {"atlas":"assets/vfx_el/atlas.webp","cell":256,"cols":4,"rows":{"fire":0,"ice":1,"lightning":2,"water":3},"anch":{"fire":0.96,"ice":0.86,"lightning":0.5,"water":0.86},"src":"Meshy text-to-image nano-banana-2-lite task 01a22d82-095b-7372-bf6e-1f80490e0412"};

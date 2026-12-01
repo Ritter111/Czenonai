@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["vfx_gnd"] = {"dec":"assets/vfx_gnd/dec.webp","glow":"assets/vfx_gnd/glow.webp","loop":"assets/vfx_gnd/loop.webp","anchLoop":0.9,"anchShard":0.86,"src":"Meshy text-to-image nano-banana-2-lite tasks 01a22d99-e172-7111-8963-e709757fe799 (decals) + 01a22d99-e4d4-77e2-b83a-fcd1af82f972 (loops)"};
