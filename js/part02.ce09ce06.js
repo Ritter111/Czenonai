@@ -13186,7 +13186,7 @@ function render() {
   if (!MAP) { g.fillStyle = '#000'; g.fillRect(0, 0, VW, VH); return; }
   const th = THEME[MAP.def.theme], T = G.time, haze = HAZE[MAP.def.theme] || '#888';
   // camera follows the hero smoothly
-  { const k = 1 - Math.exp(-(G.rdt || .016) * (G.camTarget ? 3.2 : 7)), lead = P.moving && !G.camTarget ? 46 : 0; G.camL = G.camL || { x: 0, y: 0 }; const lk = 1 - Math.exp(-(G.rdt || .016) * 2.5); G.camL.x += (P.fx * lead - G.camL.x) * lk; G.camL.y += (P.fy * lead * .7 - G.camL.y) * lk; const tgx = G.camTarget ? G.camTarget.x : P.x + G.camL.x, tgy = G.camTarget ? G.camTarget.y : P.y + G.camL.y; G.cam.x += (tgx - G.cam.x) * k; G.cam.y += (tgy - G.cam.y) * k; }
+  { const k = 1 - Math.exp(-(G.rdt || .016) * (G.camTarget ? 3.2 : 7)), lead = P.moving && !G.camTarget ? 46 : 0; G.camL = G.camL || { x: 0, y: 0 }; const lk = 1 - Math.exp(-(G.rdt || .016) * 2.5); G.camL.x += (P.fx * lead - G.camL.x) * lk; G.camL.y += (P.fy * lead * .7 - G.camL.y) * lk; const tgx = G.camTarget ? G.camTarget.x : P.x + G.camL.x, tgy = G.camTarget ? G.camTarget.y : P.y + G.camL.y; G.cam.x += (tgx - G.cam.x) * k; G.cam.y += (tgy - G.cam.y) * k; if (typeof camClamp === 'function') camClamp(); }
   { const cl = CAM_LV[OPT.cam] || CAM_LV[2]; PJ.tilt += (cl.tilt - PJ.tilt) * .15; PJ.F += (cl.F - PJ.F) * .15; PJ.haze = cl.haze; PJ.y0 = (PJ.y0 ?? cl.y0) + (cl.y0 - (PJ.y0 ?? cl.y0)) * .15; PJ.h = (PJ.h ?? cl.h) + (cl.h - (PJ.h ?? cl.h)) * .15; }
   PJ.cx = G.cam.x; PJ.cy = G.cam.y; PJ.Z = ZOOM * 1.08 * PJ.h * (OPT.zm || 1) * (1 + G.punch); PJ.X0 = VW / 2; PJ.Y0 = VH * PJ.y0;
   if (G.shakeV > .3) { const s = G.shakeV * (OPT.calm ? .6 : 1), t = performance.now() / 1000; PJ.X0 += (Math.sin(t * 53) + Math.sin(t * 31.7) * .6) * s * .62; PJ.Y0 += (Math.sin(t * 47.3 + 1) + Math.sin(t * 27.1) * .6) * s * .62; }
@@ -13203,7 +13203,7 @@ function render() {
     { const gs = MAP.gs || 1; g.drawImage(MAP.ground, srcX * gs, a * gs, srcW * gs, Math.max(.5, b - a) * gs, dx, sy, dw, step + .6); }
   }
   // map edge cliffs: rock face below the near edge, soft drop-off at the sides
-  { const [, eyB, esB] = proj(PJ.cx, mh); if (eyB < VH + 10) { const h = 90 * esB, cg = g.createLinearGradient(0, eyB, 0, eyB + h); cg.addColorStop(0, shade(th.g2, .62)); cg.addColorStop(.12, shade(th.dark ? '#3a3440' : '#6b5a48', .9)); cg.addColorStop(1, 'rgba(0,0,0,.95)');
+  if (typeof apronObs !== 'function') { const [, eyB, esB] = proj(PJ.cx, mh); if (eyB < VH + 10) { const h = 90 * esB, cg = g.createLinearGradient(0, eyB, 0, eyB + h); cg.addColorStop(0, shade(th.g2, .62)); cg.addColorStop(.12, shade(th.dark ? '#3a3440' : '#6b5a48', .9)); cg.addColorStop(1, 'rgba(0,0,0,.95)');
       const [xl] = proj(0, mh), [xr] = proj(mw, mh); g.fillStyle = cg; g.fillRect(Math.max(0, xl), eyB, Math.min(VW, xr) - Math.max(0, xl), h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(Math.max(0, xl), eyB, Math.min(VW, xr) - Math.max(0, xl), 2);
       g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.5; for (let x = Math.max(0, xl) + 18; x < Math.min(VW, xr); x += 34) { g.beginPath(); g.moveTo(x, eyB + 6); g.lineTo(x - 6, eyB + h * .5); g.lineTo(x + 3, eyB + h); g.stroke(); } }
     for (const wx of [0, mw]) { const [sx] = proj(wx, PJ.cy); if (sx > -40 && sx < VW + 40) { const w = 70, gr = g.createLinearGradient(sx, 0, sx + (wx ? w : -w), 0); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(wx ? sx : sx - w, 0, w, VH); } } }
@@ -13227,6 +13227,7 @@ function render() {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (MAP.t[y * MAP.w + x] === 2 && th.lavaGlow && (x + y) % 2 === 0) envL.push([x * TILE + 24, y * TILE + 24, 80 * (1 + .14 * Math.sin(T * 1.7 + x * .9 + y * 1.3)), th.lavaGlow]);
   const obs = OBS[THEME[MAP.def.theme].obs || MAP.def.theme] || OBS.forest;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (MAP.t[y * MAP.w + x] === 1) { if (MAP.mesa && MAP.mesa[y * MAP.w + x]) { relPush(list, x, y); continue; } const [sx, sy, ss] = proj(x * TILE + 24, y * TILE + 44); if (sx < -95 * ss || sx > VW + 95 * ss || sy < -10 || sy > VH + 185 * ss) continue; list.push({ y: y * TILE + 40, k: 0, x, ty: y }); }
+  if (typeof apronObs === 'function') apronObs(list, PJ.cx - halfW, PJ.cx + halfW, wyTop, wyBot);
   for (const b of MAP.buildings) list.push({ y: (b.y + b.h) * TILE, k: 1, b });
   if (MAP.fountain) list.push({ y: MAP.fountain.y + 40, k: 5 });
   for (const n of MAP.npcs) list.push({ y: n.y, k: 2, n });
@@ -13239,7 +13240,7 @@ function render() {
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
     if (it.k === 20) { relDraw(g, it, T); continue; } if (it.k === 21) { relDeco(g, it, T); continue; }
-    if (it.k === 0) { if (DB.nobs) continue; const v = MAP.v[it.ty * MAP.w + it.x], vi = v % obs.length, s = obsShadowed(obs[vi]); const sc = .85 + (v % 7) * .04, bx = it.x * TILE + 24, by = it.ty * TILE + 44; at(g, bx, by); g.globalAlpha = (by > P.y && by - P.y < (s._dh ? s._dh * sc * .9 : 150) && Math.abs(bx - P.x) < (s._dw ? s._dw * sc * .38 : 70)) ? .42 : 1;
+    if (it.k === 0) { if (DB.nobs) continue; const v = it.ap || MAP.v[it.ty * MAP.w + it.x], vi = v % obs.length, s = obsShadowed(obs[vi]); const sc = .85 + (v % 7) * .04, bx = it.x * TILE + 24, by = it.ty * TILE + 44; at(g, bx, by); g.globalAlpha = (by > P.y && by - P.y < (s._dh ? s._dh * sc * .9 : 150) && Math.abs(bx - P.x) < (s._dw ? s._dw * sc * .38 : 70)) ? .42 : 1; if (it.ap) g.globalAlpha = it.fa;
       if (OPT.q > 0 && SWAY[MAP.def.theme] && SWAY[MAP.def.theme].includes(vi)) { g.translate(bx, by); g.transform(1, 0, Math.sin(T * 1.4 + it.x * .9 + it.ty * .5) * .045, 1, 0, 0); g.drawImage(s, -(s._ox || 55) * sc, -(s._oy || 124) * sc, (s._dw || 150) * sc, (s._dh || 150) * sc); }
       else g.drawImage(s, bx - (s._ox || 55) * sc, by - (s._oy || 124) * sc, (s._dw || 150) * sc, (s._dh || 150) * sc);
       if (GLOWOBS[MAP.def.theme] && GLOWOBS[MAP.def.theme][vi]) envL.push([bx, by - 60 * sc, 90, GLOWOBS[MAP.def.theme][vi]]); }
@@ -13250,9 +13251,9 @@ function render() {
     else if (it.k === 5) { at(g, MAP.fountain.x, MAP.fountain.y); drawFountain(g, T); }
     else if (it.k === 8) { const dd = it.dd; at(g, dd.k === 'fenceH' ? (dd.x0 + dd.x1) / 2 : dd.x, dd.y); g.globalAlpha = 1; drawDecor(g, dd, T); }
     else if (it.k === 9) { at(g, it.v.x, it.v.y); g.globalAlpha = 1; drawVillager(g, it.v, T); }
-    else if (it.k === 10) { const rp = it.rp; at(g, rp.x, rp.y); g.globalAlpha = 1; g.save(); g.translate(rp.x, rp.y - 20); g.scale(1.6, 1.6); try { XSP.drawPetSprite(g, 0, 0, rp.pet, G.time, false, rp.face || 1); } catch (e) { } g.restore(); }
+    else if (it.k === 10) { const rp = it.rp; at(g, rp.x, rp.y); g.globalAlpha = 1; g.save(); g.translate(rp.x, rp.y - 10); g.scale(.8, .8); window.PET_LBL = 1.75; try { XSP.drawPetSprite(g, 0, 0, rp.pet, G.time, false, rp.face || 1); } catch (e) { } window.PET_LBL = 1; g.restore(); }
     else if (it.k === 11) { at(g, it.ac.x, it.ac.y); g.globalAlpha = 1; drawActor(g, it.ac, T); }
-    else if (it.k === 6) { at(g, G.pet.x, G.pet.y); { const rk = petRankOf(activePet()), rc = RANK[rk].c, ri = PET_RANKS.indexOf(rk); if (ri > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .25 + ri * .1 + Math.sin(T * 4) * .08; g.strokeStyle = rc; g.lineWidth = 2; g.beginPath(); g.ellipse(G.pet.x, G.pet.y, 20 + ri * 3, 7 + ri, 0, 0, TAU); g.stroke(); g.restore(); } } g.translate(G.pet.x, G.pet.y - 26); g.scale(1.8, 1.8); try { XSP.drawPetSprite(g, 0, 0, activePet(), G.time, !!G.pet.fetch, G.pet.face); } catch (e) { } }
+    else if (it.k === 6) { at(g, G.pet.x, G.pet.y); { const rk = petRankOf(activePet()), rc = RANK[rk].c, ri = PET_RANKS.indexOf(rk); if (ri > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .25 + ri * .1 + Math.sin(T * 4) * .08; g.strokeStyle = rc; g.lineWidth = 2; g.beginPath(); g.ellipse(G.pet.x, G.pet.y, 11 + ri * 1.6, 4 + ri * .55, 0, 0, TAU); g.stroke(); g.restore(); } } g.translate(G.pet.x, G.pet.y - 13); g.scale(.9, .9); window.PET_LBL = 1.75; try { XSP.drawPetSprite(g, 0, 0, activePet(), G.time, !!G.pet.fetch, G.pet.face); } catch (e) { } window.PET_LBL = 1; }
   }
   g.globalAlpha = 1;
   for (const p of G.projs) { at(g, p.x, p.y); drawProj(g, p, T); }
@@ -17637,12 +17638,9 @@ function drawBiomeOverlay(g, W, H, T, ppx, ppy) {
 function biomeHUD() {
   if (!P) return ''; const t = [];
   if (P.bleed > 0) t.push(`<span style="color:#ff5a6a">🩸 เลือดไหล x${P.bleed} (ดื่มยา HP เพื่อหยุด)</span>`);
-  if (P.poisonT > 0) t.push(`<span style="color:#a3e635">☠️ พิษ ${Math.ceil(P.poisonT)}s</span>`);
   if (biomeOf() === 'frost' && MAP.def.n) t.push(`<span style="color:#9fe8ff">❄️ ความหนาว ${Math.round(P.chill)}%</span>`);
   if (P.frozenT > 0) t.push('<span style="color:#9fe8ff">🧊 แข็งตัว!</span>');
   if (G.bio && G.bio.storm > 0) t.push('<span style="color:#f0c070">🌪️ พายุทราย</span>');
-  if (P.atkBuffT > 0) t.push(`<span style="color:#7dd3fc">⚔ ATK+25% ${Math.ceil(P.atkBuffT)}s</span>`);
-  if (P.critBuffT > 0) t.push(`<span style="color:#fde047">★ คริ+15% ${Math.ceil(P.critBuffT)}s</span>`);
   if (P.altar > 0) t.push('<span style="color:#ff5a7a">🩸 ดูดเลือด</span>');
   return t.length ? '<br>' + t.join(' · ') : '';
 }
@@ -19389,7 +19387,7 @@ function gglInit() {
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); GGL.ok = false; GGL.gl = null; });
     const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
     const FS = `precision highp float;
-uniform sampler2D uT; uniform vec2 uRes, uTex, uMap; uniform float uSc, uX0, uY0, uTilt, uZ, uF, uCx, uCy, uGs; uniform vec3 uB1, uB2;
+uniform sampler2D uT; uniform vec2 uRes, uTex, uMap; uniform float uSc, uX0, uY0, uTilt, uZ, uF, uCx, uCy, uGs; uniform vec3 uB1, uB2, uHz;
 void main(){
   float sx = gl_FragCoord.x / uSc, sy = (uRes.y - gl_FragCoord.y) / uSc;
   vec3 bg = mix(uB1, uB2, clamp(sy / (uRes.y / uSc), 0.0, 1.0));
@@ -19397,15 +19395,23 @@ void main(){
   if (den <= 1.0) { gl_FragColor = vec4(bg, 1.0); return; }
   float d = u * uF / den; float s = uF / (uF - d) * uZ;
   float wy = uCy + d, wx = uCx + (sx - uX0) / s;
-  if (wx < 0.0 || wy < 0.0 || wx > uMap.x || wy > uMap.y) { gl_FragColor = vec4(bg, 1.0); return; }
-  gl_FragColor = vec4(texture2D(uT, vec2(wx, wy) * uGs / uTex).rgb, 1.0);
+  // past the map edge: the ground carries on (mirrored) and melts into the theme's haze instead of ending in a black void
+  float od = max(max(max(-wx, wx - uMap.x), max(-wy, wy - uMap.y)), 0.0);
+  vec2 q = vec2(wx, wy);
+  if (od > 0.0) { float B = 168.0;   // skip the border ring (its ground is all tree shadows) and show open ground from further in
+    if (wx < 0.0) q.x = B - wx; else if (wx > uMap.x) q.x = uMap.x - B - (wx - uMap.x);
+    if (wy < 0.0) q.y = B - wy; else if (wy > uMap.y) q.y = uMap.y - B - (wy - uMap.y);
+    q = clamp(q, vec2(2.0), uMap - 2.0); }
+  vec3 c = texture2D(uT, q * uGs / uTex).rgb;
+  if (od > 0.0) { float f = smoothstep(30.0, 330.0, od); c = mix(c * (1.0 - 0.22 * smoothstep(0.0, 160.0, od)), uHz, f); }
+  gl_FragColor = vec4(c, 1.0);
 }`;
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     gl.useProgram(pr); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const lp = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
-    for (const k of ['uT', 'uRes', 'uTex', 'uMap', 'uSc', 'uX0', 'uY0', 'uTilt', 'uZ', 'uF', 'uCx', 'uCy', 'uGs', 'uB1', 'uB2']) GGL.U[k] = gl.getUniformLocation(pr, k);
+    for (const k of ['uT', 'uRes', 'uTex', 'uMap', 'uSc', 'uX0', 'uY0', 'uTilt', 'uZ', 'uF', 'uCx', 'uCy', 'uGs', 'uB1', 'uB2', 'uHz']) GGL.U[k] = gl.getUniformLocation(pr, k);
     GGL.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, GGL.tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -19430,10 +19436,11 @@ function gglDraw(th) {
   const U = GGL.U; gl.uniform1i(U.uT, 0); gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uSc, sc); gl.uniform2f(U.uTex, G0.width, G0.height);
   gl.uniform2f(U.uMap, MAP.w * TILE, MAP.h * TILE); gl.uniform1f(U.uGs, MAP.gs || 1);
   gl.uniform1f(U.uX0, PJ.X0); gl.uniform1f(U.uY0, PJ.Y0); gl.uniform1f(U.uTilt, PJ.tilt); gl.uniform1f(U.uZ, PJ.Z); gl.uniform1f(U.uF, PJ.F); gl.uniform1f(U.uCx, PJ.cx); gl.uniform1f(U.uCy, PJ.cy);
-  gl.uniform3fv(U.uB1, gglHex(shade(th.g2, .5))); gl.uniform3fv(U.uB2, gglHex(shade(th.g2, .18)));
+  gl.uniform3fv(U.uB1, gglHex(shade(th.g2, .5))); gl.uniform3fv(U.uB2, gglHex(shade(th.g2, .18))); gl.uniform3fv(U.uHz, gglHex(gglHaze(th)));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   return true;
 }
+function gglHaze(th) { try { const hz = (typeof HAZE !== 'undefined' && HAZE[MAP.def.theme]) || '#888888', g2 = th.g2 || '#666666', h = n => [parseInt(n.slice(1, 3), 16), parseInt(n.slice(3, 5), 16), parseInt(n.slice(5, 7), 16)], a = h(hz), b = h(g2), dark = th.dark ? .45 : .62; return '#' + [0, 1, 2].map(i => Math.round((a[i] * .45 + b[i] * .55) * dark).toString(16).padStart(2, '0')).join(''); } catch (e) { return '#444444'; } }
 
 // ================= MIXAMO CLASSES: natural motion =================
 // • locomotion plays at the speed the hero really moves (stride length stored with each clip), so feet don't slide
@@ -19542,7 +19549,7 @@ function mxComboAct(step, last) {
   // ---------------- base skills ----------------
   const GS = SKILLS.greatsword;
   // s1 · sweeping crescent slash (tier 5: sweeps back the other way too)
-  GS[0] = c => { const el = 'fire', r = 150 + c.t * 6;
+  GS[0] = c => { const el = c.el || 'physical', r = 150 + c.t * 6;
     const one = k => { const a = aim(480); face(a); const dl = k ? act('gback', 1.3, 'atk2') : act('gsweep', 1.15, 'heavy');
       later(dl, () => { hitArc(P.x, P.y, a, r, 2.9, dmg(c, k ? .45 : .6), { el, skill: 1, kb: 1.6, melee: 1 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: r * 1.05, arc: 2.9, col: c.col, dur: .32, big: 1, flip: k });
         for (let i = 0; i < c.t; i++) { const b = a + (i - (c.t - 1) / 2) * .2; shoot({ ang: b, speed: 640, raw: dmg(c, .5), el, skill: 1, kind: 'crescent', r: 24 + c.t * 3, pierce: true, range: 520 + c.t * 30, col: '#f97316' }); }
@@ -19550,7 +19557,7 @@ function mxComboAct(step, last) {
         shake(6); camPunch(.03); sfx('swing'); if (!k && c.t >= 5) later(.06, () => one(1)); }); };
     one(0); };
   // s2 · lunge, chop and plant the blade: a burning fissure runs forward (tier 3: erupts at the end, tier 5: three fissures)
-  GS[1] = c => { const el = 'fire', a = c.ang;
+  GS[1] = c => { const el = c.el || 'physical', a = c.ang;
     chopPlunge(a, 70 + c.t * 10, 1.1, (tx, ty) => {
       const n = hitArc(P.x, P.y, a, 135, 1.5, dmg(c, .7), { el, skill: 1, kb: 1.2, stun: .5, shred: 4.5, pen: c.t >= 4 ? (c.t >= 5 ? .4 : .3) : 0, melee: 1 });
       addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: 135, arc: 1.3, col: '#dc2626', dur: .3, big: 1 }); plungeFX(tx, ty, el, 1.1);
@@ -19559,7 +19566,7 @@ function mxComboAct(step, last) {
         end: c.t >= 3 && !o ? (X, Y) => erupt(X, Y, 90 + c.t * 8, el, dmg(c, .35), { spikes: 6, noHaz: 1 }) : null });
       if (c.t >= 4 && n) { const h = Math.round(S.maxHp * (c.t >= 5 ? .1 : .06)); S.hp = Math.min(S.maxHp, S.hp + h); text(P.x, P.y - 130, '+' + h, '#6dff8a', 18); } }); };
   // s3 · dash through with two crossing cuts (X)
-  GS[2] = c => { const el = 'physical', L = 190 + c.t * 22; let a = c.ang;
+  GS[2] = c => { const el = c.el || 'physical', L = 190 + c.t * 22; let a = c.ang;
     const cut = k => { if (k) a = aim(420); face(a); const dl = act(k ? 'gdash2' : 'gdash', 1.5, k ? 'atk1' : 'atk0'), sx = P.x, sy = P.y;
       lunge(a, k ? L * .45 : L, Math.min(.2, dl * .8)); if (c.t >= 4) P.superArmorT = Math.max(P.superArmorT || 0, .9);
       later(dl, () => { const b = a + (k ? -.55 : .55);
@@ -19575,14 +19582,14 @@ function mxComboAct(step, last) {
           if (c.t >= 5) for (const o of [-.12, .12]) shoot({ ang: a + o, speed: 720, raw: dmg(c, .35), el, skill: 1, kind: 'crescent', r: 36, pierce: true, range: 560, col: '#fde68a' }); } }); };
     cut(0); };
   // s4 · leap onto the enemy and drive the blade straight down (tier 3+: fissures burst outwards)
-  GS[3] = c => { const el = 'fire';
+  GS[3] = c => { const el = c.el || 'physical';
     leap(340 + c.t * 15, 1.2, a => { const [tx, ty] = tipAt(a, 40), r = 140 + c.t * 12; root(.5);
       plungeFX(tx, ty, el, 1.4); erupt(tx, ty, r, el, dmg(c, 1), { spikes: 6 + c.t, stun: .5, kb: 2, noHaz: c.t < 4 });
       if (c.t >= 3) { const k = c.t >= 5 ? 6 : 4; for (let i = 0; i < k; i++) fissure(tx, ty, a + i / k * TAU + .4, 170 + c.t * 20, el, dmg(c, .3), { delay: .05, lift: 260 }); }
       if (c.t >= 4) G.vfx.burns.push({ x: tx, y: ty, r: 120, life: 4, maxLife: 4, tickCd: .5, dmgPerTick: S.atk * .3 });
       if (c.t >= 5) later(.45, () => erupt(tx, ty, r * 1.2, el, dmg(c, .45), { spikes: 10, noHaz: 1 })); }); };
   // s5 · ULT: three lunging cuts, then leap and plant the sword in the middle of them all
-  GS[4] = c => { const el = 'fire', cuts = ['gdash', 'gdash2', 'gdash3']; P.invuln = Math.max(P.invuln, 2.6);
+  GS[4] = c => { const el = c.el || 'physical', cuts = ['gdash', 'gdash2', 'gdash3']; P.invuln = Math.max(P.invuln, 2.6);
     const cut = i => { const a = aim(420); face(a); const dl = act(cuts[i], 1.9, i === 2 ? 'atk2' : i ? 'atk1' : 'atk0'); lunge(a, 70, Math.min(.14, dl * .7));
       later(dl, () => { hitArc(P.x, P.y, a, 160, 2.6, dmg(c, .12), { el, skill: 1, kb: .4, stun: .3, melee: 1, pen: c.t >= 2 ? .25 : 0 });
         addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a + (i - 1) * .35, r: 160, arc: 2.6, col: i % 2 ? '#fde68a' : c.col, dur: .26, big: 1, flip: i % 2 });
@@ -19972,7 +19979,7 @@ function itmSetBlock(si, full) {
 function itmCardHTML(it, eq) {
   const cur = !eq && S.equip[it.slot], sc = XR.computeGearScore(it), col = itmCol(it), mv = itmMainVal(it);
   let cmpM = '', cmpS = ''; if (cur) { const d = Math.round((mv - itmMainVal(cur)) * 10) / 10, ds = sc - XR.computeGearScore(cur); if (it.slot !== 'belt' && d) cmpM = `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ '}${d}</span>`; cmpS = `<span class="cmp ${ds >= 0 ? 'up' : 'dn'}">${ds >= 0 ? '▲ +' : '▼ '}${ds}</span>`; } else if (!eq) cmpS = '<span class="cmp up">ช่องว่าง</span>';
-  const be = it.beltEffect ? `<div class="isb">${esc(XEQ.BELT_EFFECT_META[it.beltEffect.kind].desc || '')}</div>` : '';
+  const be = (it.beltEffect ? `<div class="isb">${esc(XEQ.BELT_EFFECT_META[it.beltEffect.kind].desc || '')}</div>` : '') + (typeof wpnElHTML === 'function' ? wpnElHTML(it) : '');
   const acts = eq ? `${it.slot === 'weapon' || it.slot === 'armor' ? '' : '<button class="btn" onclick="unequip()">ถอด</button>'}<button class="btn gold" onclick="itmGoSmith('${it.slot}')">⚒️ ตีบวก / ออฟรอง</button>`
     : `<button class="btn gold" onclick="equipSel()">สวมใส่</button><button class="btn" onclick="toggleLock()">${it.lock ? '🔓 ปลดล็อก' : '🔒 ล็อก'}</button>${it.lock ? '' : `<button class="btn" onclick="itmSalvageSel()">🔨 ย่อย</button><button class="btn red" onclick="sellSel()">ขาย ${fmt(BAL.sellValue(it))} G</button>`}`;
   return `<div class="idlg" onclick="if(event.target===this){selItem=null;renderPanel()}"><div class="icard" style="--rc:${itmCol(it)}"><button class="x ix" onclick="selItem=null;renderPanel()">✕</button>
@@ -20257,7 +20264,7 @@ const SK = (() => {
     if (!o.small) { const d = addDecal(x, y, r * .7, o.crack ? 'crack' : elDecal(el), 6); if (el !== 'physical') d.col = C[2]; } shake(o.small ? 3 : 6 + r / 50); };
   const line = (x, y, a, len, w, el, raw, o = {}) => { const C = pal(el); hitLine(x, y, a, len, w, raw, { el, skill: 1, kb: o.kb ?? 1, stun: o.stun ?? .2, melee: o.melee });
     addFx({ type: 'thrust', x, y, ang: a, len, w: w * .8, col: C[1], dur: .35 }); for (let i = 1; i <= 4; i++) later(i * .02, () => fx3Impact(x + Math.cos(a) * len * i / 5, y + Math.sin(a) * len * i / 5 * .8, el, .45, 30)); };
-  const bolt = (x, y, el = 'lightning') => { const C = pal(el); G.vfx.bolts.push({ x1: x + rand(-30, 30), y1: y - 340, x2: x, y2: y, life: .32, maxLife: .32, color: C[1], width: 6, seed: Math.random() * 99 }); addLight(x, y, 140, C[1], .3, 15); };
+  const bolt = (x, y, el = 'lightning') => { const C = pal(el); if (el !== 'lightning' && el !== 'light') { fx3Impact(x, y, el, .9, 36); gRing(x, y, 8, 64, .32, C[1], 4); return; } G.vfx.bolts.push({ x1: x + rand(-30, 30), y1: y - 340, x2: x, y2: y, life: .32, maxLife: .32, color: C[1], width: 6, seed: Math.random() * 99 }); addLight(x, y, 140, C[1], .3, 15); };
   const pillar = (x, y, el, r = 60) => { const C = pal(el); beam(x, y, r * .5, C[1], .5); addFx({ type: 'pillar', x, y, r, col: C[1], dur: .6 }); };
   const rain = (cx, cy, R, n, el, raw, every = .07, o = {}) => { for (let i = 0; i < n; i++) later(i * every, () => { const b = rand(0, TAU), d = Math.sqrt(Math.random()) * R; zoneAt(cx + Math.cos(b) * d, cy + Math.sin(b) * d * .6, o.r || 70, o.delay ?? .25, raw, { el, fx: o.fx || 'boom', stun: o.stun }); }); };
   const heal = f => { const v = Math.round(S.maxHp * f * (1 + (S.subStats.healBonus || 0) / 100)); S.hp = Math.min(S.maxHp, S.hp + v); text(P.x, P.y - 130, '+' + v, '#6dff8a', 18); for (let i = 0; i < 12; i++) G.parts.push({ x: P.x + rand(-24, 24), y: P.y - rand(10, 90), vx: 0, vy: -rand(40, 90), life: .8, max: .8, col: '#9dffb8', size: 3, glow: 1 }); };
@@ -20287,14 +20294,14 @@ const CLS_SK = {};   // cls -> { base: [[fn, el, name, short, desc, up]] x5, ran
   const cloneStar = (c, D, T, el) => { const a0 = aim(400); act('nova', .5); for (let k = 0; k < 5; k++) later(k * .07, () => { const b = a0 + k * TAU / 5; ghost(); line(P.x - Math.cos(b) * 160, P.y - Math.sin(b) * 110, b, 320, 70, el, D(.2), { melee: 1 }); }); later(.4, () => blast(P.x, P.y, 160, el, D(.2), { small: 1 })); };
   const zigzag = (c, D, T, el) => { let a = aim(500); for (let i = 0; i < 4; i++) later(i * .15, () => { const b = a + (i % 2 ? .7 : -.7), sx = P.x, sy = P.y; face(b); act('atk2', .14); lunge(b, 150, .1); later(.1, () => { line(sx, sy, b, 190, 80, el, D(.22), { melee: 1 }); bolt(P.x, P.y, el); }); }); later(.65, () => { blast(P.x, P.y, 170, el, D(.12), {}); }); };
   const moonWave = (c, D, T, el) => { const a = aim(600); face(a); act('heavy', .5); later(.2, () => { shoot({ ang: a, speed: 620, raw: D(.7), el, skill: 1, kind: 'crescent', r: 70, pierce: true, range: 720, col: pal(el)[1] }); for (const o of [-.3, .3]) shoot({ ang: a + o, speed: 560, raw: D(.15), el, skill: 1, kind: 'crescent', r: 40, pierce: true, range: 560, col: pal(el)[0] }); X(a, 170, pal(el)[1], 0); shake(8); }); };
-  CLS_SK.dual = { base: [[twinStorm, 'wind', 'พายุดาบคู่', 'ดาบคู่พายุ', 'พุ่งตัดผ่านศัตรูพร้อมฟันไขว้ 2 คม ขั้นสูงปล่อยคลื่นดาบพายุตามไปด้วย', 'พุ่งไกลขึ้น + คลื่นดาบ 2 สาย'],
+  CLS_SK.dual = { base: [[twinStorm, 'wind', 'พายุดาบคู่', 'ดาบคู่พายุ', 'พุ่งตัดผ่านศัตรูพร้อมฟันไขว้ 2 คม ขั้นสูงปล่อยคลื่นดาบตามไปด้วย', 'พุ่งไกลขึ้น + คลื่นดาบ 2 สาย'],
       [shadowStep, 'dark', 'ก้าวเงาพริบตา', 'ก้าวเงา', 'หายตัวไปโผล่หลังศัตรูที่ใกล้ที่สุดแล้วแทงสวนจากด้านหลัง ทำให้มึนงง', 'ไกลขึ้น + ขั้น 4 คริติคอลแน่นอน'],
       [bladeStorm, 'wind', 'พายุใบมีดหมุน', 'ใบมีดหมุน', 'หมุนตัวเป็นพายุใบมีดรอบตัว ฟันศัตรูรอบด้านต่อเนื่อง ขั้นสูงดูดศัตรูเข้ามา', 'หมุนนานขึ้น + ดูดศัตรู'],
-      [daggerFan, 'lightning', 'ฝนมีดสายฟ้า', 'ฝนมีด', 'ซัดใบมีดสายฟ้ากระจายเป็นรูปพัด ขั้นสูงทะลุศัตรูและซัด 2 ระลอก', 'ใบมีดมากขึ้น + ทะลุ + 2 ระลอก'],
+      [daggerFan, 'lightning', 'ฝนมีดบิน', 'ฝนมีด', 'ซัดใบมีดกระจายเป็นรูปพัด ขั้นสูงทะลุศัตรูและซัด 2 ระลอก', 'ใบมีดมากขึ้น + ทะลุ + 2 ระลอก'],
       [thousandShadows, 'dark', 'พันเงาร่ายรำ', 'พันเงา', 'อัลติเมท: หายตัวฟันศัตรูรอบสนามสูงสุด 8 ครั้ง แล้วปิดท้ายด้วยฟันกากบาทยักษ์', 'ฟันเพิ่ม + กากบาทใหญ่ขึ้น']],
-    rank: [[twinStorm, 'wind', 'พายุดาบคู่ทะลวงฟ้า', '🌪️', 'พุ่งฟันไขว้ทะลุแนวพร้อมคลื่นดาบพายุ'], [cloneStar, 'dark', 'ดาวห้าแฉกเงามรณะ', '⭐', 'แยกร่างเงา 5 ร่างฟันผ่านตัวเป็นรูปดาว'], [bladeStorm, 'lightning', 'พายุใบมีดอัสนี', '⚡', 'หมุนตัวเป็นพายุใบมีดสายฟ้า ดูดศัตรูเข้ามาฟัน'],
-      [zigzag, 'lightning', 'สายฟ้าฟันซิกแซก', '🌩️', 'พุ่งฟันซิกแซก 4 ครั้งพร้อมสายฟ้าฟาด'], [moonWave, 'dark', 'จันทร์เสี้ยวทมิฬยักษ์', '🌙', 'ฟันคลื่นจันทร์เสี้ยวยักษ์ทะลุทั้งแนว'], [shadowStep, 'dark', 'เงามรณะลอบสังหาร', '🗡️', 'หายตัวไปหลังศัตรูแล้วแทงคริติคอลแรงพิเศษ'],
-      [thousandShadows, 'light', 'พันเงาเทพจันทรา', '🌕', 'หายตัวฟันรอบสนามแล้วปิดด้วยกากบาทแสง']] }; }
+    rank: [[twinStorm, 'wind', 'พายุดาบคู่ทะลวงฟ้า', '🌪️', 'พุ่งฟันไขว้ทะลุแนวพร้อมคลื่นดาบ'], [cloneStar, 'dark', 'ดาวห้าแฉกเงามรณะ', '⭐', 'แยกร่างเงา 5 ร่างฟันผ่านตัวเป็นรูปดาว'], [bladeStorm, 'lightning', 'พายุใบมีดมรณะ', '🌀', 'หมุนตัวเป็นพายุใบมีด ดูดศัตรูเข้ามาฟัน'],
+      [zigzag, 'lightning', 'วิถีดาบซิกแซก', '💢', 'พุ่งฟันซิกแซก 4 ครั้งพร้อมคลื่นกระแทก'], [moonWave, 'dark', 'จันทร์เสี้ยวยักษ์', '🌙', 'ฟันคลื่นจันทร์เสี้ยวยักษ์ทะลุทั้งแนว'], [shadowStep, 'dark', 'เงามรณะลอบสังหาร', '🗡️', 'หายตัวไปหลังศัตรูแล้วแทงคริติคอลแรงพิเศษ'],
+      [thousandShadows, 'light', 'พันเงาเทพจันทรา', '🌕', 'หายตัวฟันรอบสนามแล้วปิดด้วยกากบาทยักษ์']] }; }
 
 // ---------------- 🔫 GUNNER (Ranger) ----------------
 { const { face, act, lunge, blast, line, bolt, spin, rain, pal } = SK;
@@ -20352,9 +20359,9 @@ const CLS_SK = {};   // cls -> { base: [[fn, el, name, short, desc, up]] x5, ran
   const chainBolts = (c, D, T, el) => { act('nova', .5); const list = alive().filter(e => Math.hypot(e.x - P.x, e.y - P.y) < 520).slice(0, 8); for (let i = 0; i < 8; i++) later(.15 + i * .08, () => { const e = list[i % Math.max(1, list.length)]; const x = e ? e.x : P.x + rand(-200, 200), y = e ? e.y : P.y + rand(-140, 140); bolt(x, y, el); hitCircle(x, y, 80, D(.12), { el, skill: 1, stun: .5, noHaz: 1 }); fx3Impact(x, y, el, .9, 10); }); };
   const tripleSlam = (c, D, T, el) => { for (let k = 0; k < 3; k++) later(k * .35, () => { const a = aim(300); face(a); act(k === 2 ? 'slam' : 'heavy', .32); lunge(a, 50, .1); later(.2, () => blast(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 45, 120 + k * 40, el, D(k === 2 ? .5 : .25), { crack: 1, kb: k === 2 ? 2.4 : 1 })); }); };
   CLS_SK.hammer = { base: [[shockCone, 'physical', 'ทุบคลื่นศิลา', 'คลื่นศิลา', 'ทุบพื้นจนหินผุดเป็นแนวไปข้างหน้า กระแทกศัตรูกระเด็น', 'แนวยาวขึ้น'], [hammerSpin, 'lightning', 'ค้อนพายุหมุน', 'ค้อนหมุน', 'เหวี่ยงค้อนหมุนรอบตัว ดูดศัตรูเข้ามาทุบ', 'หมุนนานขึ้น + กว้างขึ้น'],
-      [thunderLeap, 'lightning', 'กระโดดทุบอัสนี', 'กระโดดทุบ', 'กระโดดทุบลงกลางศัตรู สายฟ้าฟาดรอบจุดตก', 'สายฟ้ามากขึ้น'], [throwHammer, 'lightning', 'ขว้างค้อนสายฟ้า', 'ขว้างค้อน', 'ขว้างค้อนทะลุแนว สายฟ้าฟาดตามทางที่ค้อนผ่าน', 'ดาเมจสูงขึ้น'],
-      [godHammer, 'lightning', 'ค้อนเทพทลายโลก', 'ทลายโลก', 'อัลติเมท: กระโดดทุบโลก แผ่นดินแยก 5 ระลอกพร้อมสายฟ้า', 'ระลอกใหญ่ขึ้น']],
-    rank: [[shockCone, 'physical', 'ทุบแผ่นดินแยก', '🪨', 'ทุบพื้นหินผุดเป็นแนว'], [hammerSpin, 'lightning', 'ค้อนสายฟ้าหมุน', '🌀', 'เหวี่ยงค้อนหมุนดูดศัตรู'], [thunderLeap, 'lightning', 'ค้อนอัสนีถล่ม', '⚡', 'กระโดดทุบพร้อมสายฟ้า'], [chainBolts, 'lightning', 'ค้อนเทพอัสนี', '🌩️', 'เรียกสายฟ้าฟาดศัตรูรอบตัว 8 ครั้ง'],
+      [thunderLeap, 'lightning', 'กระโดดทุบสะท้านฟ้า', 'กระโดดทุบ', 'กระโดดทุบลงกลางศัตรู คลื่นกระแทกซ้ำรอบจุดตก', 'คลื่นกระแทกมากขึ้น'], [throwHammer, 'lightning', 'ขว้างค้อนทะลวง', 'ขว้างค้อน', 'ขว้างค้อนทะลุแนว แรงกระแทกระเบิดตามทางที่ค้อนผ่าน', 'ดาเมจสูงขึ้น'],
+      [godHammer, 'lightning', 'ค้อนเทพทลายโลก', 'ทลายโลก', 'อัลติเมท: กระโดดทุบโลก แผ่นดินแยก 5 ระลอก', 'ระลอกใหญ่ขึ้น']],
+    rank: [[shockCone, 'physical', 'ทุบแผ่นดินแยก', '🪨', 'ทุบพื้นหินผุดเป็นแนว'], [hammerSpin, 'lightning', 'ค้อนเหวี่ยงหมุน', '🌀', 'เหวี่ยงค้อนหมุนดูดศัตรู'], [thunderLeap, 'lightning', 'ค้อนถล่มปฐพี', '💥', 'กระโดดทุบพร้อมคลื่นกระแทก'], [chainBolts, 'lightning', 'ค้อนเทพพิพากษา', '⚖️', 'เรียกแรงกระแทกฟาดศัตรูรอบตัว 8 ครั้ง'],
       [earthRing, 'physical', 'วงหินผุดสามชั้น', '⛰️', 'หินผุดรอบตัว 3 วงซ้อน'], [tripleSlam, 'physical', 'ทุบสามจังหวะทลายฟ้า', '💥', 'ทุบต่อเนื่อง 3 จังหวะแรงขึ้นเรื่อยๆ'], [godHammer, 'lightning', 'พายุค้อนทลายสวรรค์', '🔨', 'กระโดดทุบโลกแผ่นดินแยก 5 ระลอก']] }; }
 
 // ---------------- 🔱 SPEAR (Lancer) ----------------
@@ -20368,11 +20375,11 @@ const CLS_SK = {};   // cls -> { base: [[fn, el, name, short, desc, up]] x5, ran
   const tornado = (c, D, T, el) => { const a = aim(600); face(a); act('heavy', .5); const dur = 2.2, x0 = P.x, y0 = P.y; const V = { x: x0, y: y0, r: 130, life: dur, maxLife: dur, spin: 1, theme: 'wind', blades: 4 }; G.vfx.vortex.push(V);
     for (let k = 0; k < 14; k++) later(k * dur / 14, () => { V.x = x0 + Math.cos(a) * k * 36; V.y = y0 + Math.sin(a) * k * 26; for (const o of alive()) { const d = Math.hypot(o.x - V.x, o.y - V.y); if (d < 200 && !o.isBoss) { o.x += (V.x - o.x) * .15; o.y += (V.y - o.y) * .15; } } hitCircle(V.x, V.y, 130, D(1 / 14), { el, skill: 1, kb: .2, noHaz: 1 }); }); };
   const tri = (c, D, T, el) => { const a = aim(500); act('heavy', .5); for (let k = 0; k < 3; k++) later(.15 + k * .1, () => { const b = a + (k - 1) * .5; face(b); line(P.x, P.y, b, 420, 80, el, D(.33), { kb: 1.4 }); }); };
-  CLS_SK.spear = { base: [[pierce, 'wind', 'พุ่งแทงทะลวงพายุ', 'แทงทะลวง', 'พุ่งตัวแทงหอกทะลุศัตรูทั้งแนว', 'พุ่งไกลขึ้น'], [sweep, 'wind', 'หอกหมุนกวาดพายุ', 'หอกหมุน', 'หมุนหอกกวาดรอบตัวเป็นพายุ', 'หมุนนานขึ้น + กว้างขึ้น'],
-      [leapStake, 'fire', 'กระโดดปักหอกเพลิง', 'ปักหอก', 'กระโดดปักหอกลงพื้น เสาเพลิงพุ่งขึ้นรอบจุดตก', 'วงกว้างขึ้น'], [rapid, 'fire', 'พันหอกแทงรัว', 'แทงรัว', 'แทงหอกรัวเร็วไปข้างหน้าหลายครั้ง', 'แทงมากขึ้น'],
-      [dragonRush, 'fire', 'มังกรเพลิงทะยาน', 'มังกรเพลิง', 'อัลติเมท: พุ่งทะยานทะลุศัตรู เสาเพลิงผุดตามแนว แล้วระเบิดปิดท้าย', 'ดาเมจสูงขึ้น']],
-    rank: [[pierce, 'wind', 'หอกทะลวงพายุ', '🌪️', 'พุ่งแทงทะลุแนว'], [sweep, 'fire', 'หอกหมุนเพลิง', '🔥', 'หมุนหอกกวาดรอบตัว'], [tri, 'fire', 'แทงสามทิศมังกร', '🐉', 'แทงหอกสามทิศพร้อมกัน'], [spearRain, 'wind', 'ฝนหอกพายุ', '🌧️', 'หอกพลังตกใส่พื้นที่'],
-      [rapid, 'wind', 'หอกพันเงา', '🌀', 'แทงรัวเร็วต่อเนื่อง'], [tornado, 'wind', 'พายุหอกทอร์นาโด', '🌪️', 'ปล่อยทอร์นาโดเคลื่อนไปข้างหน้าดูดศัตรู'], [dragonRush, 'fire', 'หอกเทพมังกรเพลิง', '🐲', 'พุ่งทะยานพร้อมเสาเพลิงตามแนว']] }; }
+  CLS_SK.spear = { base: [[pierce, 'wind', 'พุ่งแทงทะลวง', 'แทงทะลวง', 'พุ่งตัวแทงหอกทะลุศัตรูทั้งแนว', 'พุ่งไกลขึ้น'], [sweep, 'wind', 'หอกหมุนกวาดล้าง', 'หอกหมุน', 'หมุนหอกกวาดรอบตัว', 'หมุนนานขึ้น + กว้างขึ้น'],
+      [leapStake, 'fire', 'กระโดดปักหอก', 'ปักหอก', 'กระโดดปักหอกลงพื้น เสาพลังพุ่งขึ้นรอบจุดตก', 'วงกว้างขึ้น'], [rapid, 'fire', 'พันหอกแทงรัว', 'แทงรัว', 'แทงหอกรัวเร็วไปข้างหน้าหลายครั้ง', 'แทงมากขึ้น'],
+      [dragonRush, 'fire', 'มังกรทะยาน', 'มังกรทะยาน', 'อัลติเมท: พุ่งทะยานทะลุศัตรู เสาพลังผุดตามแนว แล้วระเบิดปิดท้าย', 'ดาเมจสูงขึ้น']],
+    rank: [[pierce, 'wind', 'หอกทะลวงแนว', '➶', 'พุ่งแทงทะลุแนว'], [sweep, 'fire', 'หอกหมุนสังหาร', '🌀', 'หมุนหอกกวาดรอบตัว'], [tri, 'fire', 'แทงสามทิศมังกร', '🐉', 'แทงหอกสามทิศพร้อมกัน'], [spearRain, 'wind', 'ฝนหอก', '🌧️', 'หอกพลังตกใส่พื้นที่'],
+      [rapid, 'wind', 'หอกพันเงา', '🌀', 'แทงรัวเร็วต่อเนื่อง'], [tornado, 'wind', 'พายุหอกทอร์นาโด', '🌪️', 'ปล่อยทอร์นาโดเคลื่อนไปข้างหน้าดูดศัตรู'], [dragonRush, 'fire', 'หอกเทพมังกร', '🐲', 'พุ่งทะยานพร้อมเสาพลังตามแนว']] }; }
 
 // ---------------- 🥊 FIST (Brawler) ----------------
 { const { face, act, lunge, blast, line, bolt, pillar, spin, pal } = SK;
@@ -20401,11 +20408,11 @@ const CLS_SK = {};   // cls -> { base: [[fn, el, name, short, desc, up]] x5, ran
   const miracle = (c, D, T, el) => { act('nova', .8); G.flash = .3; heal(.35 + T * .03); P.invuln = Math.max(P.invuln, 2); const e = nearestEnemy(P.x, P.y, 700), x = e ? e.x : P.x, y = e ? e.y : P.y;
     for (let i = 0; i < 12 + T * 2; i++) later(.2 + i * .08, () => { const b = rand(0, TAU), d = Math.sqrt(Math.random()) * 260, X = x + Math.cos(b) * d, Y = y + Math.sin(b) * d * .6; pillar(X, Y, el, 40); hitCircle(X, Y, 70, D(.05), { el, skill: 1, stun: .2, noHaz: 1 }); }); later(1.5, () => blast(x, y, 260, el, D(.3), { ult: 1, stun: .8 })); };
   const pillars = (c, D, T, el) => { const a = aim(600); face(a); act('nova', .4); for (let i = 1; i <= 7; i++) later(i * .07, () => { const x = P.x + Math.cos(a) * i * 75, y = P.y + Math.sin(a) * i * 52; pillar(x, y, el, 50); hitCircle(x, y, 65, D(1 / 7), { el, skill: 1, stun: .2, noHaz: 1 }); }); };
-  const wings = (c, D, T, el) => { act('nova', .6); heal(.15); P.superArmorT = Math.max(P.superArmorT || 0, 4); S._wingT = G.time + 8; const _a = S.atk; S.atk = Math.round(S.atk * 1.2); later(8, () => recalc()); blast(P.x, P.y, 160, el, D(.6), { kb: 1.2 }); text(P.x, P.y - 160, 'ATK +20% · 8 วิ', '#ffe27a', 16); };
+  const wings = (c, D, T, el) => { act('nova', .6); heal(.15); P.superArmorT = Math.max(P.superArmorT || 0, 4); P.atkBuffT = Math.max(P.atkBuffT || 0, 10); blast(P.x, P.y, 160, el, D(.6), { kb: 1.2 }); text(P.x, P.y - 160, 'ATK +25% · 10 วิ', '#ffe27a', 16); };
   CLS_SK.healer = { base: [[judge, 'light', 'แสงพิพากษา', 'พิพากษา', 'เสาแสงลงฟาดศัตรูที่ใกล้ที่สุด และฟื้น HP เล็กน้อย', 'ดาเมจ + ฟื้นฟูเพิ่ม'], [orbs, 'light', 'ลูกแสงนำวิถี', 'ลูกแสง', 'ยิงลูกแสงไล่ตามศัตรูหลายลูก', 'ลูกแสงมากขึ้น'],
       [sanctuary, 'light', 'ม่านศักดิ์สิทธิ์', 'ม่านแสง', 'สร้างเขตศักดิ์สิทธิ์ ฟื้น HP ต่อเนื่องและทำร้ายศัตรูในวง', 'นานขึ้น + ฟื้นมากขึ้น'], [purify, 'light', 'วงเวทชำระล้าง', 'ชำระล้าง', 'ระเบิดแสงรอบตัว ล้างสถานะผิดปกติและฟื้น HP', 'วงกว้างขึ้น'],
       [miracle, 'light', 'ปาฏิหาริย์เทพธิดา', 'ปาฏิหาริย์', 'อัลติเมท: ฟื้น HP มหาศาล อมตะชั่วครู่ และฝนแสงพิพากษาถล่มพื้นที่', 'ฟื้นฟูมากขึ้น']],
-    rank: [[pillars, 'light', 'เสาแสงเรียงแถว', '✨', 'เสาแสงผุดเรียงแถวไปข้างหน้า'], [orbs, 'light', 'ลูกแสงนำวิถี', '🔆', 'ยิงลูกแสงไล่ตามศัตรู'], [wings, 'light', 'พรแห่งสวรรค์', '🕊️', 'ฟื้น HP + ATK +20% 8 วินาที'], [judge, 'light', 'ฝนแสงพิพากษา', '🌟', 'เสาแสงฟาดพร้อมฟื้นฟู'],
+    rank: [[pillars, 'light', 'เสาแสงเรียงแถว', '✨', 'เสาแสงผุดเรียงแถวไปข้างหน้า'], [orbs, 'light', 'ลูกแสงนำวิถี', '🔆', 'ยิงลูกแสงไล่ตามศัตรู'], [wings, 'light', 'พรแห่งสวรรค์', '🕊️', 'ฟื้น HP + ATK +25% 10 วินาที'], [judge, 'light', 'ฝนแสงพิพากษา', '🌟', 'เสาแสงฟาดพร้อมฟื้นฟู'],
       [sanctuary, 'light', 'วิหารแห่งแสง', '⛪', 'เขตศักดิ์สิทธิ์ฟื้นฟูต่อเนื่อง'], [purify, 'light', 'ปีกเทพธิดา', '👼', 'ระเบิดแสงชำระล้างรอบตัว'], [miracle, 'light', 'พิพากษาวันสิ้นโลก', '☀️', 'ฝนแสงถล่มพื้นที่และฟื้นฟูมหาศาล']] }; }
 
 // ---------- install ----------
@@ -20413,7 +20420,7 @@ function installClassSkills() { if (installClassSkills.done) return; installClas
   const ROMAN = ['', ' II', ' III', ' IV', ' V'], TIER = ['ร่างแรก', 'ร่างที่ 2', 'ร่างที่ 3', 'ร่างที่ 4', 'ร่างสมบูรณ์'];
   for (const cls in CLS_SK) { const C = CLS_SK[cls], X = XC(cls); if (!SKILLS[cls] || !X) continue;
     C.base.forEach(([fn, el, name, short, desc, up], i) => {
-      SKILLS[cls][i] = c => { const e = el; return fn(c, k => S.atk * c.m * k * 1.5, c.t || 1, e); };
+      SKILLS[cls][i] = c => { const e = (typeof WEL_CLS !== 'undefined' && WEL_CLS[cls]) ? wpnEl() : el; return fn(c, k => S.atk * c.m * k * 1.5, c.t || 1, e); };
       const sk = X.skills[i]; if (!sk) return; Object.assign(sk, { name, shortName: short, desc, element: el });
       (sk.forms || []).forEach((f, j) => { f.name = name + ROMAN[j]; f.desc = j ? `${TIER[j]}: ${up}` : desc; }); });
     R_DEF[cls] = C.rank.map(([fn, el, name, emo, desc], i) => { const kind = cls + '_r' + i; RKIND[kind] = c => fn(c, k => rdmg(c, k * 1.4), Math.min(5, Math.round(1 + c.pw * 1.4)), c.el); return [name, emo, el, kind, {}, desc]; });
@@ -20612,6 +20619,180 @@ function daGround(M) {
 { const _pg = prerenderGround; prerenderGround = function (M) { _pg(M); try { daGround(M); } catch (e) { console.warn('desert ground', e); } };
   const _bm = buildMap; buildMap = function () { const M = _bm.apply(this, arguments); try { daDecor(M); } catch (e) { console.warn('desert decor', e); } return M; };
   daLoad(); }
+
+// ================= v10: weapon elements for melee classes · buff bar · painted menu icons / stage features / wind vortex · map apron =================
+// M3REG.art10 = { icons: 4×4 menu icon atlas (160 px cells), feat: 4×4 stage-feature atlas (224 px cells) + featMeta, vortex: 2×2 white wind sprites (512 px) }
+
+// ---------- 1) weapon elements: greatsword / dual / hammer / spear skills have no element of their own; the equipped weapon decides ----------
+const WEL_CLS = { greatsword: 1, dual: 1, hammer: 1, spear: 1 };
+const WEL_LIST = ['fire', 'ice', 'lightning', 'wind', 'water', 'light', 'dark'];
+// one entry per equipment set (items2.js ISET order); '' = a plain physical weapon
+const ISET_EL = ['wind', '', '', 'dark', 'fire', 'fire', 'ice', 'ice', 'dark', 'lightning', '', 'water', '', 'wind', 'light', 'lightning', 'dark', 'dark', 'light', 'lightning'];
+function wpnElOf(it) {
+  if (!it || it.slot !== 'weapon') return null; if (typeof it.el === 'string') return it.el || null;
+  let el = ''; if (it.set != null) el = ISET_EL[it.set] || '';
+  else { const h = hashStr(String(it.id || it.name || 'w')), p = { rare: 22, epic: 45, legendary: 100 }[it.rarity] || 0; if (h % 100 < p) el = WEL_LIST[(h >>> 8) % WEL_LIST.length]; }
+  it.el = el; return el || null;
+}
+function wpnEl() { try { return (S && WEL_CLS[S.cls] && S.equip && wpnElOf(S.equip.weapon)) || 'physical'; } catch (e) { return 'physical'; } }
+function wpnElSet(cls, el) { const X = XC(cls); if (!X) return; const col = (ELEM[el] || ELEM.physical).color;
+  for (const sk of X.skills || []) { sk.element = el; sk.accent = col; } if (X.traits) X.traits.baseElement = el; for (const r of (typeof RSK !== 'undefined' && RSK[cls]) || []) r.el = el; }
+function wpnElSync() { if (typeof S === 'undefined' || !S || !WEL_CLS[S.cls]) return; wpnElSet(S.cls, wpnEl()); }
+function wpnElHTML(it) {
+  if (!it || it.slot !== 'weapon' || typeof S === 'undefined' || !S || !WEL_CLS[S.cls]) return ''; const el = wpnElOf(it);
+  return el ? `<div class="isb" style="border-left:3px solid ${ELEM[el].color};padding-left:7px">ธาตุอาวุธ ${elChip(el)} สกิลและการโจมตีทุกท่าจะเป็นธาตุนี้</div>`
+    : '<div class="isb" style="opacity:.75">อาวุธไร้ธาตุ — สกิลเป็นกายภาพ (อาวุธชุดและอาวุธระดับสูงบางชิ้นมีธาตุติดมา)</div>';
+}
+function wpnElInstall() {
+  if (wpnElInstall.done) return; wpnElInstall.done = 1;
+  for (const cls in WEL_CLS) wpnElSet(cls, 'physical');
+  // the great sword's texts were written around fire: make them neutral
+  try { const RX = [[/จันทร์เสี้ยวเพลิง/g, 'จันทร์เสี้ยว'], [/จันทร์(เพลิง|อัคคี)/g, 'จันทร์เสี้ยว'], [/จันทราเพลิง/g, 'จันทรา'], [/มังกรเพลิง/g, 'มังกร'], [/วงเพลิง/g, 'วงจักร'], [/ดาบ(เพลิง|อัคคี)/g, 'ดาบ'], [/รอยแยกเพลิง/g, 'รอยแยก'], [/เสาเพลิง/g, 'เสาพลัง'], [/รอยเพลิง/g, 'รอยคมดาบ'], [/เปลวเพลิง/g, 'พลังดาบ'], [/(เพลิง|อัคคี)/g, '']];
+    const fix = t => { if (typeof t !== 'string') return t; for (const [a, b] of RX) t = t.replace(a, b); return t.replace(/ {2,}/g, ' '); };
+    const X = XC('greatsword'); for (const sk of X.skills) { for (const k of ['name', 'shortName', 'desc']) sk[k] = fix(sk[k]); for (const f of sk.forms || []) { f.name = fix(f.name); f.desc = fix(f.desc); } }
+    for (const r of RSK.greatsword || []) { r.name = fix(r.name); r.desc = fix(r.desc); } for (const d of R_DEF.greatsword || []) { d[0] = fix(d[0]); d[5] = fix(d[5]); d[2] = 'physical'; } } catch (e) { console.warn('wel text', e); }
+  const _rc = recalc; recalc = function () { const r = _rc.apply(this, arguments); try { wpnElSync(); } catch (e) { } return r; };
+  try { wpnElSync(); } catch (e) { }
+}
+if (document.readyState === 'complete') setTimeout(wpnElInstall, 0); else window.addEventListener('load', () => setTimeout(wpnElInstall, 0));
+
+// ---------- 2) buff bar beside the HP bar ----------
+function buffList() {
+  const L = [], add = (ic, t, col, tip, bad) => L.push({ ic, t, col, tip, bad });
+  try {
+    if (S.food && S.food.t > 0) { const f = (typeof FOOD !== 'undefined' && FOOD.find(x => x.id === S.food.id)) || {}; add(f.ic || '🍲', S.food.t, '#ffb86a', (f.n || 'อาหาร') + ' — ' + (f.d || '')); }
+    if (WEL_CLS[S.cls]) { const el = wpnEl(); if (el !== 'physical') add(ELEM_ICON[el], -1, ELEM[el].color, 'ธาตุอาวุธ: ' + ELEM[el].thName); }
+    if (P.atkBuffT > 0) add('⚔️', P.atkBuffT, '#7dd3fc', 'พลังโจมตี +25%');
+    if (P.critBuffT > 0) add('🎯', P.critBuffT, '#fde047', 'คริติคอล +15%');
+    if (P.parryBuffT > 0) add('🛡️', P.parryBuffT, '#a7f3d0', 'สวนกลับ: สกิลถัดไปแรงขึ้น 45%');
+    if (P.superArmorT > .4) add('🧱', P.superArmorT, '#e5e7eb', 'เกราะกันชะงัก');
+    if (S.undyingTimer > 0) add('💖', S.undyingTimer, '#f9a8d4', 'อมตะ');
+    if (P.altar > 0) add('🩸', P.altar > 1 ? P.altar : -1, '#ff5a7a', 'ดูดเลือด');
+    if (P.poisonT > 0) add('☠️', P.poisonT, '#a3e635', 'ติดพิษ', 1);
+    if (P.bleed > 0) add('💧', -1, '#ff5a6a', 'เลือดไหล x' + P.bleed + ' (ดื่มยา HP เพื่อหยุด)', 1);
+    if (P.frozenT > 0) add('🧊', P.frozenT, '#9fe8ff', 'แข็งตัว', 1);
+  } catch (e) { }
+  return L;
+}
+function buffBar() {
+  const el = document.getElementById('buffs'); if (!el || typeof S === 'undefined' || !S || typeof P === 'undefined' || !P) return;
+  const pf = document.getElementById('pframe'); if (pf && el.previousElementSibling !== pf && pf.parentNode === el.parentNode) pf.after(el);
+  const L = buffList(), fm = t => t < 0 ? '' : t >= 60 ? Math.ceil(t / 60) + 'น.' : Math.ceil(t) + '';
+  el.style.display = L.length ? 'flex' : 'none'; if (pf) el.style.setProperty('--bfx', (pf.offsetWidth + 8) + 'px');
+  el.innerHTML = L.map(b => `<i class="bf${b.bad ? ' bad' : ''}" style="--c:${b.col}" title="${esc(b.tip)}">${b.ic}${b.t >= 0 ? `<b>${fm(b.t)}</b>` : ''}</i>`).join('');
+}
+setInterval(() => { try { if (typeof G !== 'undefined' && G.state === 'play') buffBar(); } catch (e) { } }, 300);
+{ const st = document.createElement('style'); st.textContent = `
+#hud #hudTL #buffs{position:absolute!important;left:var(--bfx,300px)!important;top:8px!important;display:none;gap:5px 5px;flex-wrap:wrap;width:190px;pointer-events:none;z-index:2}
+#buffs .bf{width:30px;height:30px;border-radius:9px;background:radial-gradient(circle at 50% 28%,#44305e,#170f22 75%);border:1.5px solid var(--c,#e8c66a);box-shadow:0 2px 5px #000a,inset 0 0 7px -1px var(--c,#e8c66a);font:normal 16px/1 system-ui;display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:7px}
+#buffs .bf b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font:800 9.5px/13px system-ui,sans-serif;color:#fff;background:#000d;border:1px solid var(--c,#e8c66a);border-radius:7px;padding:0 4px;white-space:nowrap}
+#buffs .bf.bad{border-style:dashed;background:radial-gradient(circle at 50% 28%,#5a2030,#1c0c12 75%)}
+body.pt #hud #hudTL #buffs{position:relative!important;left:auto!important;top:auto!important;width:auto;max-width:250px;margin:1px 0 0 3px}
+@media (max-height:460px){#hud #hudTL #buffs{bottom:auto!important;transform:none!important}}`; document.head.appendChild(st); }
+
+// ---------- 3) painted menu icons ----------
+const MENU_ICON = { char: 0, inv: 1, skill: 2, quest: 3, pet: 4, map: 5, ach: 6, sys: 7, party: 8 };
+function miApply() {
+  const R = (window.M3REG || {}).art10, mb = document.getElementById('menuBtns'); if (!R || !mb) return false; let n = 0;
+  if (!miApply.css) { miApply.css = 1; const st = document.createElement('style'); st.textContent = `
+#menuBtns{gap:6px}
+#menuBtns button{width:46px;height:46px;border-radius:14px;border:1.5px solid #e8c66a;background:radial-gradient(130% 100% at 50% 0%,#55407a 0%,#2a1d40 52%,#140d20 100%);box-shadow:inset 0 1px 0 #ffffff40,inset 0 -4px 7px #0009,0 3px 8px #000b;display:flex;align-items:center;justify-content:center;overflow:visible;transition:transform .08s,filter .12s}
+#menuBtns button:active{transform:scale(.92)}#menuBtns button:hover{filter:brightness(1.18)}
+#menuBtns button .mi{display:block;width:84%;height:84%;background:url("${R.icons}") 0 0/400% 400% no-repeat;filter:drop-shadow(0 2px 2px #000b);pointer-events:none}
+#menuBtns button small{bottom:-2px;right:1px;font:800 9px system-ui;color:#ffe9b0;text-shadow:0 1px 2px #000,0 0 3px #000;z-index:1}
+#menuBtns button.dot::after{top:-2px;right:-2px;width:10px;height:10px;border:1.5px solid #fff;z-index:2}
+.touch #menuBtns button{width:42px;height:42px;border-radius:12px}
+body.pt #hudTL #menuBtns{gap:6px;padding:6px 7px;max-width:262px;background:linear-gradient(#1c1428e6,#0f0a17e6);border:1px solid #e8c66a66;border-radius:16px}
+body.pt #hudTL #menuBtns button{width:44px;height:44px}`; document.head.appendChild(st); }
+  mb.querySelectorAll('button[data-p]').forEach(b => { const i = MENU_ICON[b.dataset.p]; if (i == null) return; n++; if (b.querySelector('.mi')) return; const sm = b.querySelector('small');
+    b.innerHTML = `<i class="mi" style="background-position:${(i % 4) * 33.3333}% ${(i >> 2) * 33.3333}%"></i>`; if (sm) b.appendChild(sm); });
+  return n >= 9;
+}
+{ let tries = 0; const tm = setInterval(() => { try { if (miApply() || ++tries > 60) clearInterval(tm); } catch (e) { } }, 500); }
+
+// ---------- 4) painted wind vortex (replaces the thin line tornado) ----------
+const VX = { ready: false, loading: false, tex: [], tint: {} };
+const VX_PAL = { wind: ['#eafff6', '#8ff0cf', '#2f9f86'], flame: ['#fff3b8', '#ff9a3a', '#c8371a'], water: ['#eafcff', '#6ad4ff', '#1f78c8'], lightning: ['#f6f2ff', '#b8a4ff', '#6a4ae0'], shadow: ['#f1dcff', '#b06aff', '#4a1688'], bullet: ['#fff6d0', '#ffd27a', '#c8842a'] };
+function vxLoad() {
+  if (VX.ready || VX.loading) return; const R = (window.M3REG || {}).art10 || (typeof m3Get === 'function' && m3Get('art10')); if (!R || !R.vortex) return; VX.loading = true;
+  const im = new Image(); im.onload = () => { try { for (let i = 0; i < 4; i++) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, (i % 2) * 512, (i >> 1) * 512, 512, 512, 0, 0, 256, 256);
+        const d = g.getImageData(0, 0, 256, 256), p = d.data; for (let k = 0; k < p.length; k += 4) { p[k + 3] = p[k]; p[k] = p[k + 1] = p[k + 2] = 255; } g.putImageData(d, 0, 0); VX.tex[i] = c; } VX.ready = true; } catch (e) { console.warn('vortex art', e); } }; im.src = R.vortex;
+}
+function vxTint(i, col) { const k = i + col; let c = VX.tint[k]; if (c) return c; c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(VX.tex[i], 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 256, 256); return VX.tint[k] = c; }
+function vxDisc(g, i, col, x, y, rad, sq, rot, al, add) { if (al <= .01) return; g.save(); g.translate(x, y); g.scale(1, sq); g.rotate(rot); g.globalAlpha = al; g.globalCompositeOperation = add ? 'lighter' : 'source-over'; g.drawImage(vxTint(i, col), -rad, -rad, rad * 2, rad * 2); g.restore(); }
+function drawVortexPainted(g, v) {
+  const u = 1 - v.life / v.maxLife, al = Math.min(1, u * 6) * Math.min(1, v.life / v.maxLife * 3.5); if (al <= .01) return;
+  const P3 = VX_PAL[v.theme] || VX_PAL.wind, T = G.time, sp = v.spin || 1, R = v.r * (.86 + .14 * Math.sin(u * Math.PI)), x = v.x, y = v.y, flat = v.blades === 0;
+  // soft contact shadow so it sits on bright sand / snow as well as dark ground
+  g.save(); g.translate(x, y); g.scale(1, .46); const sh = g.createRadialGradient(0, 0, R * .1, 0, 0, R * 1.15); sh.addColorStop(0, flat && v.theme === 'shadow' ? 'rgba(8,0,18,.78)' : 'rgba(0,0,0,.26)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = al; g.fillStyle = sh; g.beginPath(); g.arc(0, 0, R * 1.15, 0, TAU); g.fill(); g.restore();
+  vxDisc(g, 3, P3[2], x, y, R * 1.32, .46, T * .7 * sp, al * .55);                       // dust ring hugging the ground
+  vxDisc(g, 0, P3[1], x, y, R * 1.12, .46, -T * 3.4 * sp, al * .8);                      // big swirl
+  vxDisc(g, 0, P3[0], x, y, R * .74, .46, -T * 5 * sp + 2.1, al * .55, 1);               // bright inner swirl
+  if (flat) { vxDisc(g, 2, P3[0], x, y, R * .98, .46, -T * 6 * sp, al * .75, 1); vxDisc(g, 2, P3[1], x, y, R * .62, .46, -T * 8 * sp + 1, al * .7); return; }
+  const H = Math.min(190, R * 1.25), N = 6;
+  // funnel body: two mirrored copies cross-fading, swaying side to side
+  for (let k = 0; k < 2; k++) { const ph = (T * 2.2 + k * .5) % 1, a2 = Math.sin(ph * Math.PI), sway = Math.sin(T * 3 + k * 2) * R * .05, w = R * 1.5 * (1 + (ph - .5) * .12), h = H * 1.2;
+    g.save(); g.translate(x + sway, y + H * .06); g.scale(k ? -1 : 1, 1); g.globalAlpha = al * (v.followPlayer ? .28 : .5) * a2; g.drawImage(vxTint(1, P3[1]), -w / 2, -h, w, h); g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * (v.followPlayer ? .14 : .22) * a2; g.drawImage(vxTint(1, P3[0]), -w / 2, -h, w, h); g.restore(); }
+  // stacked streak rings climbing the funnel: small at the foot, wide at the top
+  for (let i = 0; i < N; i++) { const f = (i + ((T * .9) % 1)) / N, hh = H * f, rr = R * (.2 + .78 * Math.pow(f, .8)), sway = Math.sin(T * 3 + f * 5) * R * .06 * f;
+    vxDisc(g, 2, i % 2 ? P3[0] : P3[1], x + sway, y - hh, rr, .34, -(T * (7 - f * 3) * sp) + i * 1.3, al * (.85 - Math.abs(f - .5) * .7), i % 2); }
+  vxDisc(g, 0, P3[0], x + Math.sin(T * 3 + 5) * R * .05, y - H, R * .82, .32, -T * 4 * sp, al * .45, 1); // crown
+  if (OPT.q > 0 && Math.random() < .6) { const a = rand(0, TAU), f = Math.random(), rr = R * (.25 + .7 * f); G.parts.push({ x: x + Math.cos(a) * rr, y: y - H * f + Math.sin(a) * rr * .3, vx: -Math.sin(a) * 160 * sp, vy: -rand(30, 90), life: .45, max: .45, col: Math.random() < .5 ? P3[0] : P3[1], size: rand(2, 3.5), glow: 1 }); }
+}
+{ const _dv = XVFX.drawVortexFx; XVFX.drawVortexFx = function (ctx, v, cx, cy) { if (!VX.ready) { vxLoad(); return _dv.apply(this, arguments); } try { drawVortexPainted(ctx, v); } catch (e) { return _dv.apply(this, arguments); } }; setTimeout(vxLoad, 1500); }
+
+// ---------- 5) painted stage features (poison mushrooms, fairy ring, campfire, vents, traps, runes …) + extra forest decor ----------
+const FA = { ready: false, loading: false, S: [] };
+const FEAT_SPR = { spore: 0, ring: 1, fire: 2, vent: 3, quick: 4, bog: 5, spike: 6, rune: 7, crystal: 8, rift: 9, altar: 10, star: 11 };
+const FA_H = [64, 0, 62, 0, 0, 0, 50, 70, 76, 0, 62, 52, 42, 44, 38, 36];           // world height of the upright props (0 = lies flat, sized by the feature radius)
+function faLoad() {
+  if (FA.ready || FA.loading) return; const R = (window.M3REG || {}).art10; if (!R || !R.feat) return; FA.loading = true;
+  const im = new Image(); im.onload = () => { try { FA.S = R.featMeta.map((m, i) => { const c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.getContext('2d').drawImage(im, m.x, m.y, m.w, m.h, 0, 0, m.w, m.h);
+        const k = (FA_H[i] || m.h) / m.h; c._k = k; c._ox = m.bx * k; c._oy = m.by * k; c._dw = m.w * k; c._dh = m.h * k; c._sh = c; return c; }); FA.ready = true;
+      if (typeof MA !== 'undefined' && MA.stump) { const S = FA.S, add = (th, arr) => { if (MA.stump[th]) MA.stump[th] = MA.stump[th].concat(arr); }; add('forest', [S[12], S[13], S[14], S[15], S[13], S[14]]); add('town', [S[13], S[14], S[13]]); add('swamp', [S[12], S[14], S[15]]); } } catch (e) { console.warn('feature art', e); } }; im.src = R.feat;
+}
+function faDraw(g, f, T) {
+  const s = FA.S[FEAT_SPR[f.type]], x = f.x, y = f.y, r = f.r || 40, glow = (col, rad, a, yy = 0) => { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; const gr = g.createRadialGradient(x, y + yy, 2, x, y + yy, rad); gr.addColorStop(0, col); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.beginPath(); g.arc(x, y + yy, rad, 0, TAU); g.fill(); g.restore(); };
+  const flat = (wMul, a = 1) => { const w = r * wMul, h = w * s.height / s.width; g.globalAlpha = a; g.drawImage(s, x - w / 2, y - h / 2, w, h); g.globalAlpha = 1; };
+  const up = (sc = 1, dy = 0) => { g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(x, y + 2, s._dw * sc * .42, s._dw * sc * .13, 0, 0, TAU); g.fill(); g.drawImage(s, x - s._ox * sc, y - s._oy * sc + dy, s._dw * sc, s._dh * sc); };
+  switch (f.type) {
+    case 'spore': { const p = 1 + Math.sin(T * 3 + (f.ph || 0)) * .04; up(p); glow('#b4f04a', 46, .16 + .08 * Math.sin(T * 3 + (f.ph || 0)), -30); if (Math.random() < .04) G.parts.push({ x: x + rand(-18, 18), y: y - rand(20, 50), vx: rand(-8, 8), vy: -rand(10, 26), life: 1.4, max: 1.4, col: '#c8f060', size: 2.2, glow: 1 }); break; }
+    case 'ring': { flat(2.5); glow('#b4ffc8', r * 1.1, .12 + .05 * Math.sin(T * 2)); if (Math.random() < .06) { const a = rand(0, TAU); G.parts.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * .5, vx: 0, vy: -rand(14, 30), life: 1.2, max: 1.2, col: Math.random() < .5 ? '#f9a8d4' : '#fef08a', size: 2.4, glow: 1 }); } break; }
+    case 'fire': { glow('#ffaa3c', r * 1.5, .16 + .05 * Math.sin(T * 9)); up(1 + Math.sin(T * 11) * .015); glow('#ffd27a', 40, .3 + .12 * Math.sin(T * 13), -30); if (Math.random() < .12) G.parts.push({ x: x + rand(-8, 8), y: y - 40, vx: rand(-10, 10), vy: -rand(40, 80), life: .8, max: .8, col: '#ffb04a', size: 2.4, glow: 1 }); break; }
+    case 'vent': { const k = Math.min(1, (f.t || 0) / 4); flat(2); glow('#ff5a1e', r * (.7 + .5 * k), .18 + .5 * k * (.7 + .3 * Math.sin(T * 14))); break; }
+    case 'quick': { flat(2.15); if (VX.ready) vxDisc(g, 0, '#fff0c8', x, y, r * .7, .5, T * .9, .3); break; }
+    case 'bog': { flat(2.25); if (Math.random() < .03) G.parts.push({ x: x + rand(-r * .6, r * .6), y: y + rand(-r * .25, r * .25), vx: 0, vy: -rand(8, 18), life: .9, max: .9, col: '#a8c850', size: 3, glow: 0 }); break; }
+    case 'spike': { const ph = (f.t || 0) % 3.2, warn = ph > 2 && ph < 2.6, isUp = ph >= 2.6; if (warn) { g.strokeStyle = `rgba(255,60,40,${.5 + .5 * Math.sin(T * 30)})`; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - 6, 40, 20, 0, 0, TAU); g.stroke(); }
+      g.save(); if (!isUp) { g.globalAlpha = .82; g.translate(x, y); g.scale(1, .72); g.translate(-x, -y); } up(isUp ? 1.12 : 1); g.restore(); break; }
+    case 'rune': { up(); glow('#6ae8ff', 44, (f.cd > 0 ? .08 : .26) + .08 * Math.sin(T * 3), -34); break; }
+    case 'crystal': { up(); glow(f.cd <= 0 ? '#7ae8ff' : '#c080ff', 54, (f.cd <= 0 ? .3 : .12) + .08 * Math.sin(T * 4), -36); if (f.t > 2.7) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = '#c4b5fd'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 170 * (f.t - 2.7) / .3, 85 * (f.t - 2.7) / .3, 0, 0, TAU); g.stroke(); g.restore(); } break; }
+    case 'rift': { g.save(); g.translate(x, y); g.scale(1, .55); const gr = g.createRadialGradient(0, 0, 2, 0, 0, r); gr.addColorStop(0, 'rgba(6,0,14,.95)'); gr.addColorStop(.55, 'rgba(40,6,70,.7)'); gr.addColorStop(1, 'rgba(60,10,90,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); flat(2.2 * (1 + Math.sin(T * 2.4) * .04)); glow('#c060ff', r * .9, .14 + .06 * Math.sin(T * 5)); break; }
+    case 'altar': { up(); glow('#ff3c5a', 50, .2 + .1 * Math.sin(T * 3.5), -26); break; }
+    case 'star': { const bob = -8 - Math.sin(T * 2 + (f.ph || 0)) * 6; glow('#fde047', 60, .3 + .12 * Math.sin(T * 4), -22 + bob); g.drawImage(s, x - s._ox, y - s._oy + bob, s._dw, s._dh); break; }
+  }
+}
+{ const _df = drawFeats; drawFeats = function (g, T) {
+    if (!FA.ready) { faLoad(); return _df.apply(this, arguments); } if (!G.feats || !G.feats.length) return;
+    const all = G.feats, rest = all.filter(f => FEAT_SPR[f.type] == null || (f.type === 'star' && f.got)); G.feats = rest; try { _df.call(this, g, T); } finally { G.feats = all; }
+    for (const f of all) { if (FEAT_SPR[f.type] == null || (f.type === 'star' && f.got) || Math.abs(f.x - G.cam.x) > 1400 || Math.abs(f.y - G.cam.y) > 1000) continue; at(g, f.x, f.y); g.save(); try { faDraw(g, f, T); } catch (e) { } g.restore(); } };
+  setTimeout(faLoad, 1200); }
+
+// ---------- 6) no more black void at the map edge: the border forest / rocks carry on past the edge, the ground fades into haze, the camera stops a little short ----------
+function apronV(x, y) { let h = (x * 73856093) ^ (y * 19349663); h = (h ^ (h >>> 13)) * 1274126177; h = (h ^ (h >>> 16)) >>> 0;
+  if (MAP.def.theme === 'desert' && typeof DA !== 'undefined' && DA.ready) return 8 + (h & 1) + 16 * ((h >>> 4) % 14) || 8; return 1 + h % 250; }
+function apronObs(list, wx0, wx1, wy0, wy1) {
+  if (!MAP || !MAP.def) return; const AP = 5, w = MAP.w, h = MAP.h;
+  const ax0 = Math.max(-AP, Math.floor(wx0 / TILE)), ax1 = Math.min(w - 1 + AP, Math.ceil(wx1 / TILE)), ay0 = Math.max(-AP, Math.floor(wy0 / TILE)), ay1 = Math.min(h - 1 + AP, Math.ceil(wy1 / TILE));
+  if (ax0 >= 0 && ay0 >= 0 && ax1 < w && ay1 < h) return;
+  const put = (x, y) => { const out = Math.max(-x, x - (w - 1), -y, y - (h - 1)), pr = proj(x * TILE + 24, y * TILE + 44), ss = pr[2]; if (pr[0] < -90 * ss || pr[0] > VW + 90 * ss || pr[1] < -10 || pr[1] > VH + 160 * ss) return;
+    list.push({ y: y * TILE + 40, k: 0, x, ty: y, ap: apronV(x, y), fa: Math.max(.3, 1 - (out - 1) * .17) }); };
+  for (let y = ay0; y <= ay1; y++) { if (y < 0 || y >= h) { for (let x = ax0; x <= ax1; x++) put(x, y); } else { for (let x = ax0; x < 0; x++) put(x, y); for (let x = Math.max(w, ax0); x <= ax1; x++) put(x, y); } }
+}
+function camClamp() {
+  if (!MAP || G.camTarget || G.cut) return; const mw = MAP.w * TILE, mh = MAP.h * TILE, A = 150, hw = VW / 2 / (PJ.Z || 1);
+  if (mw + 2 * A > hw * 2) G.cam.x = Math.max(hw - A, Math.min(mw - hw + A, G.cam.x));
+  const db = unprojD(VH); if (isFinite(db) && mh + A > db * 2.2) G.cam.y = Math.min(G.cam.y, mh + A - db);
+}
 
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
@@ -21338,7 +21519,7 @@ function petEnt(c, pet) { let mp = _petEnts.get(c.canvas); if (!mp) _petEnts.set
     c.save(); c.translate(0, 13); m3eDraw(c, e, nowSec, null); c.restore();
     if (pet.level != null) { c.font = '800 6.5px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       const lbl = `Lv.${pet.level}${pet.plus > 0 ? ` +${pet.plus}` : ''}`, lw = c.measureText(lbl).width + 8;
-      c.fillStyle = 'rgba(15, 10, 28, 0.88)'; c.strokeStyle = pet.color || '#fff'; c.lineWidth = 1; c.beginPath(); c.roundRect(-lw / 2, 15, lw, 9, 3); c.fill(); c.stroke(); c.fillStyle = '#fef08a'; c.fillText(lbl, 0, 19.8); }
+      const lk = window.PET_LBL || 1; c.save(); c.translate(0, 15); c.scale(lk, lk); c.fillStyle = 'rgba(15, 10, 28, 0.88)'; c.strokeStyle = pet.color || '#fff'; c.lineWidth = 1; c.beginPath(); c.roundRect(-lw / 2, 0, lw, 9, 3); c.fill(); c.stroke(); c.fillStyle = '#fef08a'; c.fillText(lbl, 0, 4.8); c.restore(); }
     c.restore();
   };
 })();
