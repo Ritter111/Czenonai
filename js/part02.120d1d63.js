@@ -6206,12 +6206,17 @@ function recalcStats(p, fill = false) {
         p.equip.armor,
         p.equip.ring,
         p.equip.belt,
-        p.equip.boots
+        p.equip.boots,
+        p.equip.helmet,
+        p.equip.gloves,
+        p.equip.necklace
     ];
     let gearAtk = 0;
     let gearHp = 0;
     let ringAtkSpdPct = 0;
     let bootsMoveSpdPct = 0;
+    let gearDef = 0, gearCrit = 0, gearCritDmg = 0;
+    const pctScaled = (v, plus, st)=>Math.round((v || 0) * (1 + Math.max(0, plus || 0) * 0.06) * (1 + Math.max(0, st) * 0.1) * 10) / 10;
     const subs = createEmptySubStats();
     for (const item of slots){
         if (!item) continue;
@@ -6220,6 +6225,9 @@ function recalcStats(p, fill = false) {
         if (item.slot === 'armor') gearHp += scaledStat(item.hp, item.plus, st);
         if (item.slot === 'ring') ringAtkSpdPct += scaledStat(item.atkSpeedPct, item.plus, st);
         if (item.slot === 'boots') bootsMoveSpdPct += scaledStat(item.moveSpeedPct, item.plus, st);
+        if (item.slot === 'helmet') gearDef += scaledStat(item.def, item.plus, st);
+        if (item.slot === 'gloves') gearCrit += pctScaled(item.critPct, item.plus, st);
+        if (item.slot === 'necklace') gearCritDmg += pctScaled(item.critDmgPct, item.plus, st);
         for (const s of item.subStats ?? []){
             subs[s.key] = (subs[s.key] ?? 0) + s.value;
         }
@@ -6236,15 +6244,15 @@ function recalcStats(p, fill = false) {
     const rawMaxSp = 40 + p.stats.int * 7 + p.level * 6;
     const statAtkScale = p.classKey === 'cleric' ? p.stats.int * 1.6 + p.stats.str * 1.1 : p.classKey === 'mage' ? p.stats.int * 2.55 + p.stats.str * 0.4 : cls.ranged ? p.stats.dex * 1.9 + p.stats.str * 1.1 : p.classKey === 'lancer' ? p.stats.str * 1.85 + p.stats.dex * 0.9 : p.classKey === 'hammer' ? p.stats.str * 2.4 + p.stats.con * 0.55 : p.stats.str * 2.25;
     const rawAtk = Math.round(6 + statAtkScale + gearAtk);
-    const rawDef = Math.round(3 + p.stats.con * 1.15 + p.level * 0.9);
+    const rawDef = Math.round(3 + p.stats.con * 1.15 + p.level * 0.9 + gearDef);
     p.maxHp = Math.round(rawMaxHp * traits.hpMult);
     p.maxSp = Math.round(rawMaxSp);
     let finalAtk = rawAtk;
     if (p.berserkTimer > 0) finalAtk = Math.round(finalAtk * 1.5);
     p.atk = finalAtk;
     p.def = Math.max(1, Math.round(rawDef * traits.defMult));
-    p.critChance = Math.min(85, 5 + p.stats.dex * 0.8 + subs.critRate);
-    p.critDmgMult = Number((traits.critMult + subs.critDmg / 100).toFixed(2));
+    p.critChance = Math.min(85, 5 + p.stats.dex * 0.8 + subs.critRate + gearCrit);
+    p.critDmgMult = Number((traits.critMult + (subs.critDmg + gearCritDmg) / 100).toFixed(2));
     p.atkSpeedMult = Math.min(2.4, 1 + (ringAtkSpdPct + subs.atkSpeed) / 100);
     const totalMovePct = Math.min(60, bootsMoveSpdPct + subs.moveSpeed);
     p.moveSpeed = Math.min(245, Math.round((cls.speed + Math.min(28, p.stats.dex * 0.7)) * (1 + totalMovePct / 100)));
@@ -6715,6 +6723,10 @@ function computeGearScore(item) {
     else if (item.slot === 'ring') mainPower = scaledStat(item.atkSpeedPct, plus, st) * 14;
     else if (item.slot === 'boots') mainPower = scaledStat(item.moveSpeedPct, plus, st) * 14;
     else if (item.slot === 'belt') mainPower = (item.beltEffect?.chancePct ?? 0) * 12 + plus * 22 + st * 40;
+    else if (item.slot === 'helmet') mainPower = scaledStat(item.def, plus, st) * 9;
+    else if (item.slot === 'gloves') mainPower = (item.critPct ?? 0) * (1 + plus * 0.06) * (1 + st * 0.1) * 16;
+    else if (item.slot === 'necklace') mainPower = (item.critDmgPct ?? 0) * (1 + plus * 0.06) * (1 + st * 0.1) * 7;
+    if (item.set != null) mainPower += 260;
     const subSum = (item.subStats ?? []).reduce((acc, s)=>acc + s.value, 0) * 9;
     return Math.round(rarityWeight + lv * 24 + mainPower + subSum + plus * 18 + st * 75);
 }
@@ -12022,7 +12034,7 @@ const BAL = {
   sellValue: it => Math.round(XR.getSellValue(it) * (1 + (it.level || 1) / 25)),
   petCost: pet => Math.round(XR.getPetEnhanceCost(pet.plus) * (1 + pet.level / 6)),
   potPrice: () => Math.round(45 * (1 + (S ? S.level : 1) / 15)),
-  chestPrice: () => Math.round(150 * (1 + (S ? S.level : 1) / 8)),
+  chestPrice: () => Math.round(400 * (1 + (S ? S.level : 1) / 8)),
   expPenalty: (pl, ml) => pl - ml > 8 ? .2 : pl - ml > 4 ? .55 : ml - pl > 6 ? 1.3 : 1
 };
 
@@ -12915,7 +12927,7 @@ function killEnemy(e) {
   if (S.bounty && S.bounty.target === e.type && S.bounty.prog < S.bounty.n) { S.bounty.prog++; if (S.bounty.prog >= S.bounty.n) toast('✅ ค่าหัวสำเร็จ! กลับไปรายงานทหารยามไลร่า'); }
   G.hitStop = Math.max(G.hitStop, e.isBoss ? .09 : .035); shake(e.isBoss ? 14 : 4); impactFX(e.x, e.y, e.element, e.isBoss ? 3 : 1.1, e.R); for (let i = 0; i < (e.isBoss ? 40 : 14); i++) G.parts.push({ x: e.x + rand(-e.R, e.R), y: e.y - rand(0, e.R * 2), vx: rand(-40, 40), vy: -rand(30, 120), life: rand(.5, 1), max: 1, col: pick([e.color, e.accent]), size: rand(3, 6), kind: 'wisp' }); if (e.isBoss) { camPunch(.07); G.slowmo = Math.max(G.slowmo, .6); }
   // drops: 4-tier system with night x2.5 and boss x10
-  const rar = XEQ.rollDropRarity(Math.max(1, n), e.isBoss, G.night);
+  const rar = typeof itmDrops === 'function' ? itmDrops(e, n) : XEQ.rollDropRarity(Math.max(1, n), e.isBoss, G.night);
   if (rar) dropLoot(e.x, e.y, 'item', genGear(e.level, rar));
   else if (!e.isBoss && Math.random() < .18) dropLoot(e.x, e.y, 'pot', Math.random() < .65 ? 'hp' : 'sp');
   if (Math.random() < (e.isBoss ? .06 : .004)) { const pet = newPet(null, rollPetRank(e.isBoss)); dropLoot(e.x + 16, e.y - 8, 'pet', pet); toast(`🐾 ดรอปสัตว์เลี้ยงระดับ ${pet.rank}! พบ "${pet.name}"`); bigMsg('PET ' + pet.rank + '!', pet.name); sfx('lvl'); }
@@ -16467,7 +16479,7 @@ function renderPanel() {
     let body = '';
     if (shopTab === 'pot') body = `<div class="row"><div style="font-size:28px">❤️</div><div class="k"><b>ยาฟื้น HP x3</b><div style="font-size:12px;color:#a99a80">ฟื้น 45% HP · มีอยู่ ${S.hpPots}</div></div><div class="stat-v">${BAL.potPrice()} G</div><button class="btn sm" onclick="buy('hp')">ซื้อ</button></div>
       <div class="row"><div style="font-size:28px">🔷</div><div class="k"><b>ยาฟื้น SP x3</b><div style="font-size:12px;color:#a99a80">ฟื้น 55% SP · ใช้อัตโนมัติเมื่อ SP ต่ำกว่า 20% · มีอยู่ ${S.spPots}</div></div><div class="stat-v">${BAL.potPrice()} G</div><button class="btn sm" onclick="buy('sp')">ซื้อ</button></div>
-      <div class="row"><div style="font-size:28px">🎁</div><div class="k"><b>หีบสุ่มอุปกรณ์</b><div style="font-size:12px;color:#a99a80">ได้อุปกรณ์เกรด ${rarChip('rare')} หรือ ${rarChip('epic')} (32%) ระดับเท่าเลเวลคุณ</div></div><div class="stat-v">${BAL.chestPrice()} G</div><button class="btn sm" onclick="buy('chest')">ซื้อ</button></div>`;
+      <div class="row"><div style="font-size:28px">🎁</div><div class="k"><b>หีบสุ่มอุปกรณ์</b><div style="font-size:12px;color:#a99a80">สุ่มอุปกรณ์ 1 ชิ้น ระดับเท่าเลเวลคุณ · ทั่วไป 50% · หายาก 38% · มหากาพย์ 11% · ตำนาน 1%</div></div><div class="stat-v">${BAL.chestPrice()} G</div><button class="btn sm" onclick="buy('chest')">ซื้อ</button></div>`;
     else { body = `<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap"><button class="btn sm red" onclick="sellAll('common')">ขายของทั่วไปทั้งหมด</button><button class="btn sm red" onclick="sellAll('rare')">ขายทั่วไป+หายากทั้งหมด</button></div><div class="grid">${S.bag.map((it, i) => `<div class="slot ${selItem && selItem.inv === i ? 'sel' : ''}" style="border-color:${RARITY[it.rarity].border}" onclick="selItem={inv:${i}};renderPanel()">${itemIcon(it)}${it.plus ? `<span class="e">+${it.plus}</span>` : ''}</div>`).join('')}</div>`;
       if (selItem && S.bag[selItem.inv]) body += `<div class="info-box" style="margin-top:10px">${itemHTML(S.bag[selItem.inv])}<div class="acts"><button class="btn sm red" onclick="sellSel()">ขาย</button></div></div>`; }
     p.innerHTML = head('🧪 ร้านค้าแบรม', tabs) + `<div class="pbody"><div style="margin-bottom:8px">💰 ทอง: <b style="color:#ffd23a">${fmt(S.gold)} G</b></div>${body}</div>`;
@@ -16498,14 +16510,14 @@ window.setQuality = i => { OPT.q = i; saveOpt(); resize(); if (curPanel === 'sys
 addEventListener('wheel', ev => { if (G.state !== 'play' || !$('panelWrap').classList.contains('hidden')) return; setZoom(ev.deltaY > 0 ? -.05 : .05); }, { passive: true });
 function helpHTML() { return `<div class="keys"><b style="color:var(--gold)">คอมพิวเตอร์</b><br><kbd>WASD</kbd> เดิน • <kbd>Space</kbd>/<kbd>J</kbd> โจมตี (กดค้าง, คอมโบ 3–4 จังหวะตามอาชีพ) • <kbd>1</kbd>–<kbd>4</kbd> สกิล • <kbd>R</kbd> อัลติเมท • <kbd>Shift</kbd> แดชหลบ • <kbd>Q</kbd>/<kbd>E</kbd> ยา HP/SP • <kbd>F</kbd> คุย • <kbd>T</kbd> ออโต้ • <kbd>[</kbd> <kbd>]</kbd> มุมกล้อง • ล้อเมาส์ ซูม • <kbd>I</kbd> กระเป๋า • <kbd>C</kbd> ตัวละคร • <kbd>K</kbd> สกิล • <kbd>L</kbd> เควส • <kbd>P</kbd> สัตว์เลี้ยง • <kbd>M</kbd> แผนที่<br><b style="color:var(--gold)">มือถือ</b> แตะลากด้านซ้ายเพื่อเดิน • ปุ่มวงกลมขวาล่างเพื่อโจมตี/สกิล<br>
   <b style="color:var(--gold)">ระบบธาตุ</b> ไฟ→ลม→น้ำแข็ง→น้ำ→ไฟ (ชนะทาง x1.5) · สายฟ้าชนะน้ำ/ลม · แสง⇄มืด · ธาตุติดศัตรูแล้วโจมตีด้วยธาตุอื่นเกิดปฏิกิริยา: ละลาย 🔥❄️ · พายุเพลิง 🔥🌪️ · ช็อตกระจาย 💧⚡ · แช่แข็ง ❄️💧 · โอเวอร์โหลด 🔥⚡ · สุริยุปราคา ✨🌑<br>
-  <b style="color:var(--gold)">ระบบอื่น</b> เกจ BREAK ของศัตรูหมดจะมึนและรับดาเมจ +35% · ทุกการฆ่าในแมพทำให้มอนสเตอร์ที่เหลือ +4% (สูงสุด +60%) · กลางคืน (ทุก 60 วิ) มอนสเตอร์ +40% ดรอป x2.5 · อุปกรณ์ 5 ช่อง 4 เกรด ออฟชั่นรอง 20 แบบ · ตีบวก +15 · หลอมดาว ★5 · สัตว์เลี้ยงดรอป 0.05%</div>`; }
+  <b style="color:var(--gold)">ระบบอื่น</b> เกจ BREAK ของศัตรูหมดจะมึนและรับดาเมจ +35% · ทุกการฆ่าในแมพทำให้มอนสเตอร์ที่เหลือ +4% (สูงสุด +60%) · กลางคืน (ทุก 60 วิ) มอนสเตอร์ +40% ดรอป x1.5 · อุปกรณ์ 8 ช่อง 4 เกรด + ชุดเซ็ต 20 ชุด (ใส่ครบ 2/4/6/8 ชิ้นได้โบนัส) ออฟชั่นรอง 20 แบบ · ตีบวก +15 · หลอมดาว ★5 · สัตว์เลี้ยงดรอป 0.05%</div>`; }
 window.selEq = sl => { if (!S.equip[sl]) return; selItem = { eq: sl }; renderPanel(); };
 window.selInv = i => { selItem = { inv: i }; renderPanel(); };
 window.equipSel = () => { const it = S.bag[selItem.inv]; if (!it) return; const old = S.equip[it.slot]; S.equip[it.slot] = it; S.bag.splice(selItem.inv, 1); if (old) S.bag.push(old); selItem = { eq: it.slot }; recalc(); sfx('ui'); renderPanel(); };
 window.unequip = () => { const sl = selItem.eq; if (sl === 'weapon' || sl === 'armor') return; if (S.bag.length >= 60) return toast('กระเป๋าเต็ม'); S.bag.push(S.equip[sl]); S.equip[sl] = null; selItem = null; recalc(); renderPanel(); };
 window.sellSel = () => { const it = S.bag[selItem.inv]; if (!it) return; S.gold += BAL.sellValue(it); S.bag.splice(selItem.inv, 1); selItem = null; sfx('coin'); renderPanel(); };
 let sellUI = false;
-const SELL_DEF = () => ({ r: { common: 1, rare: 0, epic: 0, legendary: 0 }, s: { weapon: 1, armor: 1, ring: 1, belt: 1, boots: 1 }, lv: 999, weaker: 0, other: 0, keepEnh: 1, el: 'all' });
+const SELL_DEF = () => ({ r: { common: 1, rare: 0, epic: 0, legendary: 0 }, s: { weapon: 1, armor: 1, ring: 1, belt: 1, boots: 1, helmet: 1, gloves: 1, necklace: 1 }, lv: 999, weaker: 0, other: 0, keepEnh: 1, el: 'all' });
 function sellF() { if (!S.sellF) S.sellF = SELL_DEF(); return S.sellF; }
 function sellMatch(it) { const f = sellF(); if (it.lock) return false; if (!f.r[it.rarity] || !f.s[it.slot]) return false; if ((it.level || 1) > f.lv) return false; if (f.keepEnh && (it.plus || it.stars)) return false;
   if (f.weaker) { const e = S.equip[it.slot]; if (e && XR.computeGearScore(it) >= XR.computeGearScore(e)) return false; }
@@ -16532,7 +16544,7 @@ window.enhancePet = () => { const ap = activePet(); if (!ap) return; const c = B
 window.travel = id => { closePanel(); if (MAP.id === id) return; const d = mapDef(id); changeMap(id, d.start[0], d.start[1]); };
 window.buy = k => { const cost = k === 'chest' ? BAL.chestPrice() : BAL.potPrice(); if (S.gold < cost) return toast('ทองไม่พอ');
   if (k === 'chest' && S.bag.length >= 60) return toast('กระเป๋าเต็ม'); S.gold -= cost;
-  if (k === 'hp') S.hpPots += 3; else if (k === 'sp') S.spPots += 3; else { const it = genGear(S.level, Math.random() < .32 ? 'epic' : 'rare'); S.bag.push(it); toast(`🎁 ได้รับ <span style="color:${RARITY[it.rarity].color}">[${RARITY[it.rarity].thLabel}] ${esc(it.name)}</span>`); sfx('lvl'); }
+  if (k === 'hp') S.hpPots += 3; else if (k === 'sp') S.spPots += 3; else { const it = genGear(S.level, typeof itmChestRarity === 'function' ? itmChestRarity() : 'rare'); S.bag.push(it); toast(`🎁 ได้รับ <span style="color:${RARITY[it.rarity].color}">[${RARITY[it.rarity].thLabel}] ${esc(it.name)}</span>`); sfx('lvl'); }
   sfx('coin'); renderPanel(); };
 window.enhance = sl => { const it = S.equip[sl]; if (!it || it.plus >= 15) return; const c = BAL.upgradeCost(it); if (S.gold < c) return; S.gold -= c; const r = XR.enhanceItemWithMilestone(it); if (typeof daily === 'function') daily('enhance'); recalc(); sfx('lvl');
   toast(`✨ ตีบวก +${r.newPlus}${r.milestoneTriggered ? ' (ขั้นพิเศษ!)' : ''} ${r.milestoneSummary ? esc(r.milestoneSummary) : ''}`); selItem = { eq: sl }; renderPanel(); const b = $('smithInfo'); if (b) { b.style.boxShadow = '0 0 30px #ffd23a'; setTimeout(() => b.style.boxShadow = '', 400); } };
@@ -16799,7 +16811,7 @@ function achCheck() { if (!S.ach) return; let n = 0; for (const a of ACH) if (!S
 const titleBonusText = b => Object.entries(b).map(([k, v]) => ({ atk: 'ATK', def: 'DEF', hp: 'HP', exp: 'EXP', gold: 'ทอง' }[k] ? `${{ atk: 'ATK', def: 'DEF', hp: 'HP', exp: 'EXP', gold: 'ทอง' }[k]} +${Math.round(v * 100)}%` : k === 'crit' ? `คริ +${v}%` : '')).join(' · ');
 window.setTitle = id => { S.title = S.title === id ? null : id; recalc(); renderPanel(); };
 // ---------- gacha ----------
-const GACHA_RATE = [['common', 48], ['rare', 33], ['epic', 14], ['legendary', 4.2], ['pet', .8]];
+const GACHA_RATE = [['common', 60], ['rare', 31], ['epic', 7.2], ['legendary', 1], ['pet', .8]];
 function gachaRoll() { let r = Math.random() * 100; for (const [k, w] of GACHA_RATE) { if ((r -= w) <= 0) return k; } return 'common'; }
 const gachaGold = () => Math.round(1500 + S.level * 160);
 let GACHA_LAST = [];
@@ -16889,7 +16901,7 @@ const EXTRA_PANELS = {
     ${D.list.map((m, i) => `<div class="skrow"><div class="ic" style="font-size:26px">${m.claimed ? '✅' : m.prog >= m.n ? '🎁' : '📌'}</div><div class="tx"><b>${m.t}</b><div class="prog" style="margin-top:4px"><i style="width:${m.prog / m.n * 100}%"></i></div><div class="m">${m.prog}/${m.n}</div></div><button class="btn sm" ${m.prog >= m.n && !m.claimed ? '' : 'disabled'} onclick="claimDaily(${i})">${m.claimed ? 'รับแล้ว' : 'รับรางวัล'}</button></div>`).join('')}
     <div class="m" style="margin-top:6px">โบนัสครบทุกภารกิจ: ${D.bonus ? '✅ รับแล้ว' : 'ยังไม่ครบ'} · ทำครบมาแล้ว ${S.dailyDays} วัน</div></div>`; },
   gacha() { const card = o => o.k === 'pet' ? `<div class="gc" style="--c:${RANK[o.pet.rank].c}"><div style="font-size:30px">🐾</div><b>[${o.pet.rank}]</b><span>${esc(o.pet.name)}</span></div>` : `<div class="gc" style="--c:${RARITY[o.it.rarity].color}">${itemIcon(o.it)}<span>${esc(o.it.name)}</span></div>`;
-    return head('🎰 กาชาปองแห่งโชค') + `<div class="pbody"><div class="info-box" style="font-size:13px;margin-bottom:8px">อัตรา: ทั่วไป 48% · หายาก 33% · มหากาพย์ 14% · ตำนาน 4.2% · สัตว์เลี้ยง 0.8% — หมุน 10 ครั้งการันตีมหากาพย์ขึ้นไป 1 ชิ้น<br>มี 💎 <b style="color:#7dd3fc">${S.gems}</b> · 💰 <b style="color:#ffd23a">${fmt(S.gold)}</b> G · หมุนไปแล้ว ${S.gachaCount} ครั้ง</div>
+    return head('🎰 กาชาปองแห่งโชค') + `<div class="pbody"><div class="info-box" style="font-size:13px;margin-bottom:8px">อัตรา: ทั่วไป 60% · หายาก 31% · มหากาพย์ 7.2% · ตำนาน 1% · สัตว์เลี้ยง 0.8% — หมุน 10 ครั้งการันตีมหากาพย์ขึ้นไป 1 ชิ้น<br>มี 💎 <b style="color:#7dd3fc">${S.gems}</b> · 💰 <b style="color:#ffd23a">${fmt(S.gold)}</b> G · หมุนไปแล้ว ${S.gachaCount} ครั้ง</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" onclick="gachaPull(1)">หมุน 1 ครั้ง (💎30)</button><button class="btn" onclick="gachaPull(10)">หมุน 10 ครั้ง (💎270)</button><button class="btn blue" onclick="gachaPull(1,1)">หมุน 1 ครั้ง (${fmt(gachaGold())} G)</button></div>
     <div class="gwrap">${GACHA_LAST.map((o, i) => card(o).replace('class="gc"', `class="gc" style="animation-delay:${i * .08}s;--c:${o.k === 'pet' ? RANK[o.pet.rank].c : RARITY[o.it.rarity].color}"`)).join('') || '<div style="color:#8d7d64">กดหมุนเพื่อลุ้นของรางวัล!</div>'}</div></div>`; },
   ach() { return head('🏆 ความสำเร็จ & ฉายา') + `<div class="pbody"><div class="info-box" style="font-size:13px;margin-bottom:8px">ปลดล็อกความสำเร็จเพื่อรับ 💎20 และฉายา — สวมฉายาได้ 1 อันเพื่อรับโบนัส (แสดงเหนือชื่อตัวละคร)</div>
@@ -19770,6 +19782,410 @@ function m3dLayer(m, rig, st, tg, pose, dt) {
   const lay = { q, h: [L.h[0], L.h[1], L.h[2]] };
   return st.lw >= .995 ? lay : m3dBlend(pose, lay, st.lw);
 }
+
+// ================= ITEMS v2 =================
+// • painted item icons (atlas), big equipment board instead of the character model
+// • 8 equipment slots (new: helmet / bracers / necklace) + 20 equipment sets × 8 pieces = 160 set pieces with 2/4/6/8-piece bonuses
+// • materials (enhance stones, charm, scroll, star crystal), dismantling, stone-based enhancing that unlocks sub-options
+// • much lower drop rates, sub-options come in grades C/B/A/S (good ones are rare)
+const ITM = {
+  NEW: ['helmet', 'gloves', 'necklace'],
+  ORDER: ['weapon', 'helmet', 'necklace', 'armor', 'ring', 'gloves', 'belt', 'boots'],
+  AREA: { weapon: 'w', helmet: 'h', necklace: 'n', armor: 'a', ring: 'r', gloves: 'g', belt: 'b', boots: 'o' },
+  MAXSUB: { common: 2, rare: 3, epic: 4, legendary: 4 },
+  GRADE: [{ n: 'C', th: 'ธรรมดา', c: '#a8a39b', lo: 1, hi: 3 }, { n: 'B', th: 'ดี', c: '#4fb4ff', lo: 3, hi: 5 }, { n: 'A', th: 'เยี่ยม', c: '#c98bff', lo: 6, hi: 8 }, { n: 'S', th: 'สมบูรณ์แบบ', c: '#ffc93a', lo: 9, hi: 12 }],
+  GP: { common: [.72, .23, .045, .005], rare: [.66, .26, .07, .01], epic: [.58, .30, .10, .02], legendary: [.48, .33, .15, .04] },   // chance of grade C/B/A/S per sub-option
+  CNT: { common: [.7, .3, 0, 0], rare: [.25, .6, .15, 0], epic: [0, .6, .35, .05], legendary: [0, .2, .6, .2] },                   // chance of 0/1/2/3 sub-options on a fresh drop
+  ENH: { rate: [100, 100, 95, 90, 85, 75, 70, 65, 60, 55, 45, 40, 35, 30, 25], n: [1, 1, 2, 2, 3, 1, 2, 2, 3, 3, 1, 1, 1, 2, 2] },
+  MATS: {
+    st1: { n: 'หินลับคม', d: 'ใช้ตีบวกอุปกรณ์ +1 ถึง +5', ic: 'mat0', c: '#c9c4bb' },
+    st2: { n: 'ผลึกเสริมพลัง', d: 'ใช้ตีบวกอุปกรณ์ +6 ถึง +10', ic: 'mat1', c: '#4fb4ff' },
+    st3: { n: 'อัญมณีเทพประทาน', d: 'ใช้ตีบวกอุปกรณ์ +11 ถึง +15', ic: 'mat2', c: '#ffc93a' },
+    charm: { n: 'ยันต์คุ้มครอง', d: 'กันระดับตีบวกลดเมื่อตีพลาด (ตั้งแต่ +11 ขึ้นไป)', ic: 'mat3', c: '#7dd3fc' },
+    scroll: { n: 'คัมภีร์เปลี่ยนออฟ', d: 'สุ่มออฟรอง 1 ช่องของอุปกรณ์ใหม่', ic: 'misc0', c: '#c98bff' },
+    star: { n: 'ผลึกดาว', d: 'ใช้หลอมดาวอุปกรณ์แทนชิ้นซ้ำ', ic: 'misc31', c: '#fff3b0' }
+  },
+  SHOP: [['st1', 'gold', 180], ['st2', 'gold', 1200], ['st3', 'gems', 30], ['charm', 'gems', 20], ['scroll', 'gems', 15], ['star', 'gems', 25]],
+  WKEY: { slayer: 'greatsword', blader: 'dual', ranger: 'gun', mage: 'staff', hammer: 'hammer', lancer: 'spear', brawler: 'fist', cleric: 'scepter' },
+  AKEY: { slayer: 'plate', hammer: 'plate', lancer: 'plate', blader: 'light', ranger: 'light', brawler: 'light', mage: 'robe', cleric: 'robe' },
+  WTH: { slayer: 'ดาบใหญ่', blader: 'ดาบคู่', ranger: 'ปืน', mage: 'คทา', hammer: 'ค้อน', lancer: 'หอก', brawler: 'สนับมือ', cleric: 'เซปเตอร์' },
+  PTH: { helmet: 'หมวก', armor: 'เกราะ', gloves: 'ปลอกแขน', belt: 'เข็มขัด', boots: 'รองเท้า', necklace: 'สร้อย', ring: 'แหวน' },
+  NAMES: {
+    helmet: { common: ['หมวกหนังเก่า', 'หมวกผ้านักเดินทาง', 'หมวกเหล็กฝึกหัด'], rare: ['หมวกเหล็กอัศวิน', 'หมวกเหล็กกล้าพิทักษ์', 'หมวกเกราะนักรบ'], epic: ['หมวกเขาเพลิงอสูร', 'หมวกเกราะอัสนี', 'หมวกเงาจันทรา'], legendary: ['มงกุฎมังกรสุริยัน', 'หมวกเทพพิทักษ์', 'มงกุฎแห่งแสงนิรันดร์'] },
+    gloves: { common: ['ปลอกแขนหนัง', 'ปลอกแขนผ้าพัน', 'ปลอกแขนเหล็กฝึกหัด'], rare: ['ปลอกแขนเหล็กกล้า', 'ปลอกแขนอัศวิน', 'ปลอกแขนนักล่า'], epic: ['ปลอกแขนเพลิงอสูร', 'ปลอกแขนกรงเล็บโลหิต', 'ปลอกแขนอัสนี'], legendary: ['ปลอกแขนมังกรทอง', 'ปลอกแขนเทพสงคราม', 'ปลอกแขนแห่งแสง'] },
+    necklace: { common: ['สร้อยเขี้ยวสัตว์', 'สร้อยเชือกหนัง', 'สร้อยลูกปัดไม้'], rare: ['สร้อยผลึกน้ำแข็ง', 'สร้อยเงินจันทรา', 'จี้คริสตัลฟ้า'], epic: ['จี้มรกตวายุ', 'จี้อเมทิสต์ทมิฬ', 'สร้อยเพลิงโลหิต'], legendary: ['จี้สุริยันศักดิ์สิทธิ์', 'จี้หัวใจมังกร', 'สร้อยแห่งแสงนิรันดร์'] }
+  },
+  BTH: { atk: 'ATK', hp: 'HP สูงสุด', def: 'DEF', sp: 'SP สูงสุด', crit: 'อัตราคริติคอล', cdmg: 'ความแรงคริติคอล', aspd: 'ความเร็วโจมตี', move: 'ความเร็วเดิน' },
+  tab: 'gear', charm: true, flash: null, smTab: 'enh', setView: null, manage: false, act: []
+};
+// 20 sets: 2 per biome, each covers 2 stages. bonuses for 2 / 4 / 6 / 8 pieces (cumulative): [key, value, key, value…]
+const ISET = [
+  ['พรานป่าสายน้ำ', '#4ade80', [['move', 5], ['hp', 6], ['dodgeRate', 5], ['atk', 8, 'aspd', 8]]],
+  ['เกล็ดลูกมังกร', '#86c06a', [['def', 6], ['atk', 5], ['hp', 8], ['bossDmg', 12, 'cdmg', 15]]],
+  ['แมงป่องทะเลทราย', '#f0b24a', [['crit', 3], ['armorPen', 6], ['atk', 7], ['cdmg', 25, 'effectHit', 20]]],
+  ['ฟาโรห์ต้องสาป', '#5aa9ff', [['sp', 10], ['skillDmg', 8], ['cdr', 6], ['skillDmg', 14, 'costRed', 10]]],
+  ['ศิลาลาวา', '#ff8a3a', [['hp', 8], ['def', 10], ['elemRes', 10], ['hp', 16, 'lifeSteal', 3]]],
+  ['มังกรกระดูกเพลิง', '#ff5a4a', [['atk', 5], ['elemDmg', 8], ['crit', 5], ['atk', 12, 'condHpDmg', 15]]],
+  ['อัศวินน้ำแข็ง', '#8fdcff', [['def', 8], ['critRes', 15], ['hp', 10], ['def', 20, 'elemRes', 12, 'atk', 6]]],
+  ['ยมทูตเคียวทอง', '#ffd166', [['crit', 4], ['cdmg', 15], ['armorPen', 8], ['cdmg', 35, 'lifeSteal', 3]]],
+  ['หุ่นเชิดปีศาจ', '#ff4d6d', [['aspd', 5], ['effectHit', 20], ['atk', 8], ['aspd', 12, 'crit', 6]]],
+  ['จอมมารสายฟ้า', '#c77dff', [['skillDmg', 6], ['energyRegen', 15], ['cdr', 8], ['skillDmg', 18, 'atk', 10]]],
+  ['เห็ดหมอกพิษ', '#a3e635', [['hp', 8], ['healBonus', 15], ['lifeSteal', 3], ['hp', 18, 'statusRes', 20, 'lifeSteal', 3]]],
+  ['อสรพิษแวมไพร์', '#2dd4bf', [['lifeSteal', 2], ['aspd', 6], ['crit', 5], ['lifeSteal', 5, 'atk', 12]]],
+  ['นักรบทมิฬโบราณ', '#5eead4', [['atk', 6], ['def', 8], ['bossDmg', 10], ['atk', 14, 'armorPen', 10]]],
+  ['เบเฮมอธศิลา', '#e0a15a', [['hp', 10], ['def', 12], ['critRes', 20], ['hp', 22, 'def', 15, 'bossDmg', 10]]],
+  ['ผลึกอาร์เคน', '#67e8f9', [['sp', 12], ['cdr', 6], ['skillDmg', 10], ['cdr', 10, 'skillDmg', 16, 'costRed', 12]]],
+  ['มังกรผลึกสายฟ้า', '#a5f3fc', [['elemDmg', 6], ['crit', 5], ['aspd', 8], ['elemDmg', 14, 'cdmg', 30]]],
+  ['เงารัตติกาล', '#a78bfa', [['dodgeRate', 4], ['move', 8], ['crit', 6], ['dodgeRate', 8, 'cdmg', 40]]],
+  ['ยมทูตรัตติกาล', '#818cf8', [['atk', 7], ['armorPen', 8], ['condHpDmg', 15], ['atk', 16, 'bossDmg', 18]]],
+  ['ดาราสีทอง', '#fde68a', [['energyRegen', 12], ['hp', 10, 'sp', 10], ['skillDmg', 12], ['atk', 10, 'hp', 10, 'def', 10, 'crit', 5]]],
+  ['จักรพรรดิสายฟ้า', '#fbbf24', [['atk', 8], ['crit', 6, 'cdmg', 20], ['skillDmg', 14, 'aspd', 8], ['atk', 20, 'hp', 15, 'bossDmg', 20]]]
+];
+const itmSetStages = si => [si * 2 + 1, si * 2 + 2];
+
+// ---------- painted icon atlases ----------
+const ITA = { idx: null, cols: 10, rows: [], img: [], n: 0, cache: {} };
+(function itaInit() {
+  const R = (window.M3REG || {}).item_icons; if (!R || !R.atl) return;
+  ITA.idx = R.idx; ITA.cols = R.cols; ITA.rows = R.rows;
+  let css = '';
+  R.atl.forEach((u, a) => { css += `.ii.a${a}{background-image:url("${u}")}\n`; const im = new Image(); im.onload = () => { ITA.n++; ITA.cache = {}; try { if (typeof curPanel !== 'undefined' && curPanel) renderPanel(); } catch (e) { } }; im.src = u; ITA.img[a] = im; });
+  const st = document.createElement('style'); st.id = 'itaCss'; st.textContent = css; document.head.appendChild(st);
+})();
+function itmIconHTML(key, cls) {
+  const e = ITA.idx && ITA.idx[key]; if (!e) return `<i class="ii ${cls || ''}"></i>`;
+  const a = e[0], i = e[1], c = i % ITA.cols, r = Math.floor(i / ITA.cols), nr = ITA.rows[a] || 1;
+  return `<i class="ii a${a} ${cls || ''}" style="background-size:${ITA.cols * 100}% ${nr * 100}%;background-position:${(c / (ITA.cols - 1) * 100).toFixed(3)}% ${(nr > 1 ? r / (nr - 1) * 100 : 0).toFixed(3)}%"></i>`;
+}
+function itaCell(key) {   // small canvas of one icon (ground loot etc.)
+  const e = ITA.idx && ITA.idx[key]; if (!e) return null; const im = ITA.img[e[0]]; if (!im || !im.complete || !im.naturalWidth) return null;
+  let o = ITA.cache[key]; if (o) return o;
+  const N = 96, cs = im.naturalWidth / ITA.cols, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(im, (e[1] % ITA.cols) * cs, Math.floor(e[1] / ITA.cols) * cs, cs, cs, 0, 0, N, N);
+  return ITA.cache[key] = { cv, url: null };
+}
+function itmKey(it) {
+  if (!ITA.idx || !it) return null; const t = RIDX[it.rarity] || 0, ck = it.classKey || XKEY[S.cls]; let k = null;
+  if (it.set != null) { k = 'S' + it.set + '_' + (it.slot === 'weapon' ? ITM.WKEY[ck] || 'greatsword' : it.slot); if (!(k in ITA.idx)) k = null; }
+  if (!k) k = (it.slot === 'weapon' ? ITM.WKEY[ck] || 'greatsword' : it.slot === 'armor' ? ITM.AKEY[ck] || 'plate' : it.slot) + t;
+  return k in ITA.idx ? k : null;
+}
+const itmGhost = sl => (sl === 'weapon' ? ITM.WKEY[XKEY[S.cls]] || 'greatsword' : sl === 'armor' ? ITM.AKEY[XKEY[S.cls]] || 'plate' : sl) + '1';
+const itmCol = it => it.set != null && ISET[it.set] ? ISET[it.set][1] : RARITY[it.rarity].color;
+const itmPct = (v, plus, st) => Math.round((v || 0) * (1 + Math.max(0, plus || 0) * .06) * (1 + Math.max(0, st || 0) * .1) * 10) / 10;
+
+// ---------- sub-options with grades ----------
+const itmGradeOf = s => s.g != null ? s.g : s.value >= 9 ? 3 : s.value >= 6 ? 2 : s.value >= 3 ? 1 : 0;
+function itmRollSub(it, minG = 0) {
+  const forb = new Set((it.subStats || []).map(s => s.key)); if (it.slot === 'ring') forb.add('atkSpeed'); if (it.slot === 'boots') forb.add('moveSpeed'); if (it.slot === 'gloves') forb.add('critRate'); if (it.slot === 'necklace') forb.add('critDmg'); forb.add('shieldStr');
+  const pool = XEQ.ALL_SUBSTAT_KEYS.filter(k => !forb.has(k)); if (!pool.length) return null;
+  const P0 = ITM.GP[it.rarity] || ITM.GP.common, r = Math.random(); let g = r < P0[3] ? 3 : r < P0[3] + P0[2] ? 2 : r < P0[3] + P0[2] + P0[1] ? 1 : 0; g = Math.max(g, minG);
+  const G0 = ITM.GRADE[g]; return { key: pool[Math.floor(Math.random() * pool.length)], value: G0.lo + Math.floor(Math.random() * (G0.hi - G0.lo + 1)), g };
+}
+function itmRollSubs(it) {
+  const n = ITM.CNT[it.rarity] || ITM.CNT.common; let r = Math.random(), c = 0; for (; c < 3; c++) { if (r < n[c]) break; r -= n[c]; }
+  it.subStats = []; for (let i = 0; i < c; i++) { const s = itmRollSub(it); if (s) it.subStats.push(s); } return it;
+}
+// reaching +3 / +6 / +9 / +12 / +15: a new sub-option while there is room, otherwise one of them grows
+function itmMilestone(it) {
+  if ((it.ms || 0) >= it.plus) return ''; it.ms = it.plus; const max = ITM.MAXSUB[it.rarity] || 2, subs = it.subStats || (it.subStats = []);
+  if (subs.length < max) { const s = itmRollSub(it, it.plus >= 12 ? 1 : 0); if (s) { subs.push(s); const g = ITM.GRADE[s.g]; return `ปลดล็อกออฟรอง <b style="color:${g.c}">[${g.n}] ${XEQ.SUBSTAT_META[s.key].shortTh} +${s.value}%</b>`; } }
+  const up = subs.filter(s => s.value < XEQ.MAX_SUBSTAT_PCT); if (!up.length) return 'ออฟรองเต็มขีดจำกัดแล้ว';
+  const s = up[Math.floor(Math.random() * up.length)], gain = 1 + Math.floor(Math.random() * 3) + (it.plus >= 12 ? 1 : 0); s.value = Math.min(XEQ.MAX_SUBSTAT_PCT, s.value + gain);
+  const g2 = s.value >= 9 ? 3 : s.value >= 6 ? 2 : s.value >= 3 ? 1 : 0; if (s.g != null) s.g = Math.max(s.g, g2);
+  return `อัปออฟรอง <b>${XEQ.SUBSTAT_META[s.key].shortTh} +${gain}%</b> (รวม ${s.value}%)`;
+}
+
+// ---------- generation ----------
+function itmNewGear(level, rarity, slot) {
+  const lv = Math.max(1, Math.round(level)), rm = RARITY[rarity].mult, ri = RIDX[rarity] || 0, names = ITM.NAMES[slot][rarity], rn = n => Math.floor(Math.random() * (n + 1));
+  const it = { id: uid(slot), name: names[Math.floor(Math.random() * names.length)], slot, rarity, level: lv, visualTheme: rarity === 'common' ? 'rustic' : 'steel', subStats: [], plus: 0, stars: 0 };
+  if (slot === 'helmet') it.def = Math.round(3 + lv * .45 * rm);
+  else if (slot === 'gloves') it.critPct = [2, 3, 5, 7][ri] + rn([1, 2, 2, 3][ri]) + Math.min(3, Math.floor((lv - 1) / 12));
+  else it.critDmgPct = [5, 8, 12, 18][ri] + rn([3, 4, 6, 8][ri]) + Math.min(6, Math.floor((lv - 1) / 8));
+  return it;
+}
+function itmGenSet(si, slot, level, rarity) {
+  if (!rarity) { const r = Math.random(); rarity = r < .06 ? 'legendary' : r < .4 ? 'epic' : 'rare'; } slot = slot || ITM.ORDER[Math.floor(Math.random() * 8)];
+  const it = genGear(level, rarity, slot), ck = XKEY[S.cls]; it.set = si; it.name = (slot === 'weapon' ? ITM.WTH[ck] : ITM.PTH[slot]) + ISET[si][0]; if (slot === 'weapon') it.classKey = ck; return it;
+}
+const itmChestRarity = () => { const r = Math.random(); return r < .01 ? 'legendary' : r < .12 ? 'epic' : r < .5 ? 'rare' : 'common'; };
+// set that drops on a stage (or, off the stage maps, the one that matches the monster's level)
+function itmSetOf(e, n) { if (n > 0) return clamp(Math.floor((n - 1) / 2), 0, 19); return clamp(Math.floor(((e && e.level) || S.level) / 5.3), 0, 19); }
+function itmOwned(si) { const o = {}; for (const k of ITM.ORDER) { const x = S.equip[k]; if (x && x.set === si) o[k] = 2; } for (const x of S.bag) if (x.set === si && !o[x.slot]) o[x.slot] = 1; return o; }
+// ---------- drops: gear is rare now; stones are the common find; set pieces come from their own zone ----------
+function itmDrops(e, n) {
+  const st = clamp(((n > 0 ? n : (e.level || 1) / 2.6) - 1) / 39, 0, 1), night = G.night ? 1.5 : 1, R = Math.random, drop = (k, c) => dropLoot(e.x, e.y, 'mat', { k, n: c || 1 });
+  const si = itmSetOf(e, n), setPiece = rar => { const own = itmOwned(si), miss = ITM.ORDER.filter(k => !own[k]); const sl = miss.length && R() < .6 ? miss[Math.floor(R() * miss.length)] : null; dropLoot(e.x, e.y, 'item', itmGenSet(si, sl, e.level, rar)); };
+  if (e.isBoss) {
+    drop('st1', 3); drop('st2', 2 + (st > .5 ? 1 : 0)); if (R() < .3 + st * .3) drop('st3'); if (R() < .25) drop('charm'); if (R() < .2) drop('scroll'); if (R() < .25) drop('star');
+    if (R() < .7 * night) setPiece(R() < .25 ? 'legendary' : 'epic'); if (R() < .25) setPiece(R() < .15 ? 'legendary' : 'epic');
+    const r = R(); return r < .05 * night ? 'legendary' : r < .32 ? 'epic' : 'rare';
+  }
+  if (R() < .07 * night) drop('st1'); else if (R() < (.008 + st * .022) * night) drop('st2'); else if (R() < (st > .45 ? .006 : .0012) * night) drop('st3');
+  if (R() < .0015 * night) drop(['charm', 'scroll', 'star'][Math.floor(R() * 3)]);
+  if (R() < .006 * night) { setPiece(); return null; }
+  const r = R() / night, pL = .0004 + st * .0004, pE = .003 + st * .002, pR = .012 + st * .006, pC = .03;
+  return r < pL ? 'legendary' : r < pL + pE ? 'epic' : r < pL + pE + pR ? 'rare' : r < pL + pE + pR + pC ? 'common' : null;
+}
+
+// ---------- save data ----------
+function itmMigrate() {
+  if (typeof S === 'undefined' || !S || !S.equip) return;
+  for (const k of ITM.NEW) if (!(k in S.equip)) S.equip[k] = null;
+  if (!S.mats) { S.mats = { st1: 6 }; if ((S.kills || 0) > 50 || (S.level || 1) > 5) { S.mats.st1 += 10; S.mats.st2 = 4; S.mats.charm = 1; S.mats.scroll = 1; } }
+  for (const k in ITM.MATS) if (!(S.mats[k] >= 0)) S.mats[k] = 0;
+  if (!(S.gems >= 0)) S.gems = S.gems || 0;
+  if (S.sellF && S.sellF.s) for (const k of ITM.NEW) if (!(k in S.sellF.s)) S.sellF.s[k] = 1;
+}
+// ---------- set bonuses ----------
+function itmActiveSets() { const c = {}; for (const k of ITM.ORDER) { const x = S.equip[k]; if (x && x.set != null) c[x.set] = (c[x.set] || 0) + 1; } return Object.keys(c).map(si => ({ si: +si, n: c[si] })).sort((a, b) => b.n - a.n || a.si - b.si); }
+function itmBonusText(b) { const o = []; for (let i = 0; i < b.length; i += 2) { const k = b[i]; o.push(`${ITM.BTH[k] || XEQ.SUBSTAT_META[k].shortTh} +${b[i + 1]}%`); } return o.join(' · '); }
+function itmApplySets(fill) {
+  const T = {}; ITM.act = itmActiveSets();
+  for (const { si, n } of ITM.act) { const B = ISET[si][2]; for (let t = 0; t < 4; t++) if (n >= (t + 1) * 2) for (let i = 0; i < B[t].length; i += 2) T[B[t][i]] = (T[B[t][i]] || 0) + B[t][i + 1]; }
+  for (const k in T) { const v = T[k];
+    if (k === 'atk') S.atk = Math.round(S.atk * (1 + v / 100)); else if (k === 'hp') S.maxHp = Math.round(S.maxHp * (1 + v / 100)); else if (k === 'def') S.def = Math.round(S.def * (1 + v / 100)); else if (k === 'sp') S.maxSp = Math.round(S.maxSp * (1 + v / 100));
+    else if (k === 'crit') S.critChance = Math.min(85, S.critChance + v); else if (k === 'cdmg') S.critDmgMult = Number((S.critDmgMult + v / 100).toFixed(2)); else if (k === 'aspd') S.atkSpeedMult = Math.min(2.4, S.atkSpeedMult + v / 100);
+    else if (k === 'move') S.moveSpeed = Math.min(260, Math.round(S.moveSpeed * (1 + v / 100))); else if (S.subStats) S.subStats[k] = (S.subStats[k] || 0) + v; }
+  if (fill) { S.hp = S.maxHp; S.sp = S.maxSp; } else { S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); }
+}
+
+// ---------- item text ----------
+function itmMainVal(it) { const st = it.stars || 0;
+  if (it.slot === 'weapon') return XR.scaledStat(it.atk, it.plus, st); if (it.slot === 'armor') return XR.scaledStat(it.hp, it.plus, st); if (it.slot === 'ring') return XR.scaledStat(it.atkSpeedPct, it.plus, st); if (it.slot === 'boots') return XR.scaledStat(it.moveSpeedPct, it.plus, st);
+  if (it.slot === 'helmet') return XR.scaledStat(it.def, it.plus, st); if (it.slot === 'gloves') return itmPct(it.critPct, it.plus, st); if (it.slot === 'necklace') return itmPct(it.critDmgPct, it.plus, st); return it.beltEffect ? it.beltEffect.chancePct : 0; }
+function itmSubsHTML(it, rr) {
+  const max = ITM.MAXSUB[it.rarity] || 2, subs = it.subStats || []; let h = subs.map((s, i) => { const g = ITM.GRADE[itmGradeOf(s)];
+    return `<div class="sb"><span class="gr" style="--gc:${g.c}">${g.n}</span><span class="sn">${esc(XEQ.SUBSTAT_META[s.key].thName)}</span><b>+${s.value}%</b>${rr ? `<button class="btn sm" ${S.mats.scroll > 0 ? '' : 'disabled'} onclick="itmReroll('${rr}',${i})">🔄</button>` : ''}</div>`; }).join('');
+  for (let i = subs.length; i < max; i++) h += `<div class="sb lock"><span class="gr">+</span><span class="sn">ช่องออฟรองว่าง · ปลดล็อกเมื่อตีบวกถึง +3 / +6 / +9 / +12 / +15</span></div>`;
+  return `<div class="sbs">${h}</div>`;
+}
+function itmSetBlock(si, full) {
+  const D = ISET[si], own = itmOwned(si), eqn = ITM.ORDER.filter(k => own[k] === 2).length, st = itmSetStages(si);
+  const pk = k => { const key = 'S' + si + '_' + (k === 'weapon' ? ITM.WKEY[XKEY[S.cls]] || 'greatsword' : k); return ITA.idx && key in ITA.idx ? key : itmGhost(k); };
+  const pcs = ITM.ORDER.map(k => `<div class="es bc ${own[k] ? (own[k] === 2 ? 'set on' : 'set') : 'no'}" style="--rc:${D[1]}" title="${SLOT_TH[k]}">${itmIconHTML(pk(k))}${own[k] === 2 ? '<span class="ck">✓</span>' : ''}<span class="nm">${k === 'gloves' ? 'แขน' : ITM.PTH[k] || 'อาวุธ'}</span></div>`).join('');
+  const bon = D[2].map((b, t) => `<div class="sbon ${eqn >= (t + 1) * 2 ? 'on' : ''}"><b>${(t + 1) * 2} ชิ้น</b>${itmBonusText(b)}</div>`).join('');
+  return `<div class="setbox" style="--sc:${D[1]}"><div class="seth">${itmIconHTML('S' + si + '_crest', 'crest')}<div><b style="color:${D[1]}">ชุด${D[0]}</b><small>สวมอยู่ ${eqn}/8 · ดรอปที่ด่าน ${st[0]}–${st[1]} (บอสดรอปบ่อยกว่า)</small></div></div>${full ? `<div class="spc">${pcs}</div>` : ''}${bon}</div>`;
+}
+function itmCardHTML(it, eq) {
+  const cur = !eq && S.equip[it.slot], sc = XR.computeGearScore(it), col = itmCol(it), mv = itmMainVal(it);
+  let cmpM = '', cmpS = ''; if (cur) { const d = Math.round((mv - itmMainVal(cur)) * 10) / 10, ds = sc - XR.computeGearScore(cur); if (it.slot !== 'belt' && d) cmpM = `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ '}${d}</span>`; cmpS = `<span class="cmp ${ds >= 0 ? 'up' : 'dn'}">${ds >= 0 ? '▲ +' : '▼ '}${ds}</span>`; } else if (!eq) cmpS = '<span class="cmp up">ช่องว่าง</span>';
+  const be = it.beltEffect ? `<div class="isb">${esc(XEQ.BELT_EFFECT_META[it.beltEffect.kind].desc || '')}</div>` : '';
+  const acts = eq ? `${it.slot === 'weapon' || it.slot === 'armor' ? '' : '<button class="btn" onclick="unequip()">ถอด</button>'}<button class="btn gold" onclick="itmGoSmith('${it.slot}')">⚒️ ตีบวก / ออฟรอง</button>`
+    : `<button class="btn gold" onclick="equipSel()">สวมใส่</button><button class="btn" onclick="toggleLock()">${it.lock ? '🔓 ปลดล็อก' : '🔒 ล็อก'}</button>${it.lock ? '' : `<button class="btn" onclick="itmSalvageSel()">🔨 ย่อย</button><button class="btn red" onclick="sellSel()">ขาย ${fmt(BAL.sellValue(it))} G</button>`}`;
+  return `<div class="idlg" onclick="if(event.target===this){selItem=null;renderPanel()}"><div class="icard" style="--rc:${itmCol(it)}"><button class="x ix" onclick="selItem=null;renderPanel()">✕</button>
+    <div class="ihd"><div class="es q-${it.rarity}${it.set != null ? ' set' : ''}" style="--rc:${itmCol(it)}">${itemIcon(it)}${it.plus ? `<span class="pl">+${it.plus}</span>` : ''}${it.stars ? `<span class="stv">${'★'.repeat(it.stars)}</span>` : ''}</div>
+      <div style="min-width:0"><div class="inm" style="color:${col}">${esc(it.name)}${it.plus ? ` +${it.plus}` : ''}</div>
+      <div class="isb">${rarChip(it.rarity)}${it.set != null ? ` <span class="setc on" style="--sc:${itmCol(it)}">◆ เซ็ต</span>` : ''} ${SLOT_TH[it.slot]} · Lv.${it.level} · พลัง ${fmt(sc)}${cmpS}</div>
+      <div class="imn">${itemMain(it)}${cmpM}</div>${be}</div></div>
+    ${itmSubsHTML(it)}${it.set != null ? itmSetBlock(it.set, false) : ''}<div class="iact">${acts}</div></div></div>`;
+}
+
+// ---------- 🎒 bag & equipment ----------
+function itmInvPanel() {
+  const E = S.equip, sc = it => XR.computeGearScore(it), M = S.mats;
+  const slot = sl => { const it = E[sl], ar = ITM.AREA[sl];
+    if (!it) return `<div class="es emp ${ar}" style="grid-area:${ar}" onclick="bagFilter.s='${sl}';ITM.tab='gear';selItem=null;renderPanel()">${itmIconHTML(itmGhost(sl), 'gh')}<span class="nm">${SLOT_TH[sl]}</span></div>`;
+    return `<div class="es an ${ar} q-${it.rarity}${it.set != null ? ' set' : ''}" style="grid-area:${ar};--rc:${itmCol(it)}" onclick="selEq('${sl}')">${itemIcon(it)}${it.plus ? `<span class="pl">+${it.plus}</span>` : ''}${it.stars ? `<span class="stv">${'★'.repeat(it.stars)}</span>` : ''}<span class="nm">${SLOT_TH[sl]}</span></div>`; };
+  const pw = ITM.ORDER.reduce((a, k) => a + (E[k] ? sc(E[k]) : 0), 0);
+  const sets = ITM.act.length ? ITM.act.map(o => `<span class="setc ${o.n >= 2 ? 'on' : ''}" style="--sc:${ISET[o.si][1]}" onclick="ITM.setView=${o.si};renderPanel()">◆ ${ISET[o.si][0]} ${o.n}/8</span>`).join('') : '<span style="font-size:11px;color:#8d7d64">ยังไม่ได้สวมอุปกรณ์เซ็ต · ดูทั้งหมดได้ที่แท็บ "ชุดเซ็ต"</span>';
+  const stat = (i, l, v) => `<div><small>${i} ${l}</small><b>${v}</b></div>`;
+  const board = `<div class="eqb"><div class="eqg">${ITM.ORDER.map(slot).join('')}<div class="es pw" style="grid-area:p"><small>พลังอุปกรณ์</small><b>${fmt(pw)}</b></div></div>
+    <div class="setrow">${sets}</div>
+    <div class="stg">${stat('⚔', 'ATK', fmt(S.atk))}${stat('🛡', 'DEF', fmt(S.def))}${stat('❤', 'HP', fmt(S.maxHp))}${stat('🎯', 'คริ', S.critChance.toFixed(1) + '%')}${stat('💥', 'แรงคริ', 'x' + S.critDmgMult)}${stat('⚡', 'เร็วตี', 'x' + S.atkSpeedMult.toFixed(2))}</div></div>`;
+  S.bag = XR.sortBagByBest(S.bag); const fresh = new Set(S.bag.filter(it => !it.seen)); S.bag.forEach(it => it.seen = 1);
+  const tb = (k, l) => `<button class="${ITM.tab === k ? 'on' : ''}" onclick="ITM.tab='${k}';selItem=null;renderPanel()">${l}</button>`;
+  const tabs = `<div class="tabs">${tb('gear', `อุปกรณ์ ${S.bag.length}/60`)}${tb('mats', 'วัตถุดิบ')}${tb('sets', 'ชุดเซ็ต')}</div>`;
+  let body = '';
+  if (ITM.tab === 'mats') body = `<div class="matg">${Object.keys(ITM.MATS).map(k => `<div class="matc" style="--rc:${ITM.MATS[k].c}"><div class="es bc" style="--rc:${ITM.MATS[k].c}">${itmIconHTML(ITM.MATS[k].ic)}<span class="pl">${M[k] || 0}</span></div><div><b style="color:${ITM.MATS[k].c}">${ITM.MATS[k].n}</b><small>${ITM.MATS[k].d}</small></div></div>`).join('')}</div>
+      <div class="info-box" style="margin-top:8px;font-size:12px;min-height:0">หินตีบวกได้จาก <b>มอนสเตอร์ · บอส · ย่อยอุปกรณ์ที่ไม่ใช้</b> และซื้อได้ที่โรงตีเหล็ก<div class="acts"><button class="btn sm gold" onclick="itmGoSmith()">⚒️ ไปโรงตีเหล็ก</button></div></div>`;
+  else if (ITM.tab === 'sets') body = `<div class="setg">${ISET.map((D, si) => { const own = itmOwned(si), n = Object.keys(own).length, st = itmSetStages(si); return `<div class="setcard ${n ? 'has' : ''}" style="--sc:${D[1]}" onclick="ITM.setView=${si};renderPanel()">${itmIconHTML('S' + si + '_crest', 'crest')}<div><b style="color:${D[1]}">${D[0]}</b><small>ด่าน ${st[0]}–${st[1]} · มี ${n}/8</small></div></div>`; }).join('')}</div>`;
+  else {
+    const list = XR.filterBagItems(S.bag, bagFilter.r, bagFilter.s);
+    const cells = list.map(({ item: it, bagIndex: i }) => { const cur = E[it.slot], up = !cur || sc(it) > sc(cur);
+      return `<div class="es bc q-${it.rarity}${it.set != null ? ' set' : ''}" style="--rc:${itmCol(it)}" onclick="selInv(${i})">${itemIcon(it)}${it.plus ? `<span class="pl">+${it.plus}</span>` : ''}${up ? '<span class="upm">▲</span>' : ''}${it.lock ? '<span class="lk">🔒</span>' : ''}${fresh.has(it) ? '<span class="nw"></span>' : ''}${ITM.manage && itmBulkMatch(it) ? '<span class="sx">เลือก</span>' : ''}<span class="nm">Lv${it.level}${it.stars ? ' ★' + it.stars : ''}</span></div>`; }).join('') || '<div style="color:#8d7d64;grid-column:1/-1;padding:14px 0;text-align:center">ไม่มีอุปกรณ์ในหมวดนี้</div>';
+    const fs = (v, l) => `<button class="${bagFilter.s === v ? 'on' : ''}" onclick="bagFilter.s='${v}';selItem=null;renderPanel()">${l}</button>`;
+    body = `<div class="tabs flt">${fs('all', 'ทั้งหมด')}${ITM.ORDER.map(k => fs(k, SLOT_TH[k])).join('')}</div>
+      <div class="bbar"><select onchange="bagFilter.r=this.value;selItem=null;renderPanel()"><option value="all">ทุกเกรด</option>${RARITY_ORDER.map(r => `<option value="${r}" ${bagFilter.r === r ? 'selected' : ''}>${RARITY[r].thLabel}</option>`).join('')}</select>
+      <span style="flex:1"></span><button class="btn sm ${ITM.manage ? 'gold' : ''}" onclick="ITM.manage=!ITM.manage;renderPanel()">🧹 ขาย / ย่อยหลายชิ้น</button></div>${ITM.manage ? itmManageHTML() : ''}<div class="bgrid">${cells}</div>`;
+  }
+  let pop = '';
+  if (ITM.setView != null) pop = `<div class="idlg" onclick="if(event.target===this){ITM.setView=null;renderPanel()}"><div class="icard" style="--rc:${ISET[ITM.setView][1]}"><button class="x ix" onclick="ITM.setView=null;renderPanel()">✕</button>${itmSetBlock(ITM.setView, true)}</div></div>`;
+  else if (selItem) { const it = selItem.eq ? E[selItem.eq] : S.bag[selItem.inv]; if (it) pop = itmCardHTML(it, !!selItem.eq); }
+  return head('🎒 กระเป๋า & อุปกรณ์') + `<div class="pbody"><div class="inv2">${board}<div class="bagp">${tabs}${body}</div></div></div>${pop}`;
+}
+// bulk sell / dismantle
+function itmBulkMatch(it) { const f = sellF(); return sellMatch(it) && (f.sets || it.set == null); }
+function itmManageHTML() {
+  const f = sellF(), list = S.bag.filter(itmBulkMatch), gold = list.reduce((a, it) => a + BAL.sellValue(it), 0);
+  const ck = (grp, k, l, col) => `<label class="chk ${f[grp][k] ? 'on' : ''}" style="${col ? `--c:${col}` : ''}" onclick="sellF().${grp}.${k}=sellF().${grp}.${k}?0:1;renderPanel()">${l}</label>`;
+  const tg = (k, l) => `<label class="chk ${f[k] ? 'on' : ''}" onclick="sellF().${k}=sellF().${k}?0:1;renderPanel()">${l}</label>`;
+  return `<div class="sellbox"><div class="sbrow"><b>เกรด</b>${RARITY_ORDER.map(r => ck('r', r, RARITY[r].thLabel, RARITY[r].color)).join('')}</div>
+    <div class="sbrow"><b>ช่อง</b>${ITM.ORDER.map(k => ck('s', k, SLOT_TH[k])).join('')}</div>
+    <div class="sbrow">${tg('weaker', '⬇ เฉพาะที่อ่อนกว่าที่สวม')}${tg('keepEnh', '⭐ เก็บของที่ตีบวก/ติดดาว')}${tg('sets', '◆ รวมอุปกรณ์เซ็ต')}<span style="color:#8d7d64;font-size:11px">🔒 ของที่ล็อกไว้ไม่ถูกเลือก</span></div>
+    <div class="sbrow" style="justify-content:space-between"><span>เลือกอยู่ <b style="color:#ffd23a">${list.length}</b> ชิ้น</span><span style="display:flex;gap:6px"><button class="btn sm" ${list.length ? '' : 'disabled'} onclick="itmBulk('salvage')">🔨 ย่อย ${list.length} ชิ้น</button><button class="btn sm red" ${list.length ? '' : 'disabled'} onclick="itmBulk('sell')">ขาย ${list.length} ชิ้น (+${fmt(gold)} G)</button></span></div></div>`;
+}
+function itmSalvage(it) {
+  const o = {}, add = (k, n) => { if (n > 0) o[k] = (o[k] || 0) + n; }, R = Math.random, r = it.rarity;
+  if (r === 'common') add('st1', 1 + (R() < .3 ? 1 : 0)); else if (r === 'rare') { add('st1', 2); if (R() < .35) add('st2', 1); }
+  else if (r === 'epic') { add('st2', 2); if (R() < .25) add('st3', 1); if (R() < .2) add('star', 1); } else { add('st2', 3); add('st3', 1 + (R() < .5 ? 1 : 0)); add('star', 1); if (R() < .35) add('scroll', 1); }
+  const p = it.plus || 0; if (p >= 3) add(p >= 10 ? 'st3' : p >= 5 ? 'st2' : 'st1', Math.floor(p / 3)); if (it.stars) add('star', it.stars); return o;
+}
+const itmMatsText = o => Object.keys(o).map(k => `${itmIconHTML(ITM.MATS[k].ic, 'iic')} ${ITM.MATS[k].n} x${o[k]}`).join(' · ');
+function itmGive(o) { for (const k in o) S.mats[k] = (S.mats[k] || 0) + o[k]; }
+window.itmSalvageSel = () => { const it = S.bag[selItem.inv]; if (!it || it.lock) return; const o = itmSalvage(it); itmGive(o); S.bag.splice(selItem.inv, 1); selItem = null; sfx('coin'); toast(`🔨 ย่อยได้ ${itmMatsText(o)}`); renderPanel(); };
+window.itmBulk = mode => { const tot = {}; let g = 0, n = 0; S.bag = S.bag.filter(it => { if (!itmBulkMatch(it)) return true; n++; if (mode === 'sell') g += BAL.sellValue(it); else { const o = itmSalvage(it); for (const k in o) tot[k] = (tot[k] || 0) + o[k]; } return false; });
+  if (!n) return; if (mode === 'sell') { S.gold += g; toast(`ขาย ${n} ชิ้น ได้ ${fmt(g)} G`); } else { itmGive(tot); toast(`🔨 ย่อย ${n} ชิ้น ได้ ${itmMatsText(tot)}`); } selItem = null; sfx('coin'); renderPanel(); saveGame(true); };
+window.equipSel = () => { const it = S.bag[selItem.inv]; if (!it) return; const old = S.equip[it.slot]; S.equip[it.slot] = it; S.bag.splice(selItem.inv, 1); if (old) S.bag.push(old); selItem = null; recalc(); sfx('ui'); renderPanel(); };
+window.sellAll = maxR => { const lim = RARITY_ORDER.indexOf(maxR); let g = 0; S.bag = S.bag.filter(it => { if (RARITY_ORDER.indexOf(it.rarity) <= lim && !it.plus && !it.stars && !it.lock && it.set == null) { g += BAL.sellValue(it); return false; } return true; }); S.gold += g; selItem = null; if (g) { sfx('coin'); toast(`ขายได้ ${fmt(g)} G`); } renderPanel(); };
+window.itmGoSmith = sl => { openPanel('smith'); if (sl && S.equip[sl]) selItem = { eq: sl }; ITM.smTab = 'enh'; renderPanel(); };
+
+// ---------- ⚒️ smith: enhance with stones, sub-options, star-up, material shop ----------
+function itmEnhInfo(it) { const p = it.plus || 0; return { tier: p < 5 ? 'st1' : p < 10 ? 'st2' : 'st3', n: ITM.ENH.n[p], rate: ITM.ENH.rate[p], gold: BAL.upgradeCost(it), risk: p >= 11, ms: [3, 6, 9, 12, 15].includes(p + 1) && (it.ms || 0) < p + 1 }; }
+const itmRerollCost = it => Math.round(300 * (1 + (it.level || 1) / 10));
+const itmShopPrice = (cur, p) => cur === 'gold' ? Math.round(p * (1 + S.level / 20)) : p;
+function itmSmithPanel() {
+  const M = S.mats, sl = selItem && selItem.eq && S.equip[selItem.eq] ? selItem.eq : (ITM.ORDER.find(k => S.equip[k]) || 'weapon'), it = S.equip[sl];
+  const strip = ITM.ORDER.map(k => { const x = S.equip[k]; return x ? `<div class="es bc q-${x.rarity}${x.set != null ? ' set' : ''}${k === sl ? ' sel' : ''}" style="--rc:${itmCol(x)}" onclick="selItem={eq:'${k}'};renderPanel()">${itemIcon(x)}${x.plus ? `<span class="pl">+${x.plus}</span>` : ''}</div>` : `<div class="es bc emp">${itmIconHTML(itmGhost(k), 'gh')}</div>`; }).join('');
+  const mbar = `<div class="mbar"><span class="mb">💰 <b>${fmt(S.gold)}</b></span><span class="mb">💎 <b>${fmt(S.gems || 0)}</b></span>${Object.keys(ITM.MATS).map(k => `<span class="mb">${itmIconHTML(ITM.MATS[k].ic)}<b>${M[k] || 0}</b></span>`).join('')}</div>`;
+  const tb = (k, l) => `<button class="${ITM.smTab === k ? 'on' : ''}" onclick="ITM.smTab='${k}';renderPanel()">${l}</button>`;
+  const tabs = `<div class="tabs">${tb('enh', 'ตีบวก')}${tb('star', 'หลอมดาว')}${tb('shop', 'วัตถุดิบ')}</div>`;
+  let body = '';
+  if (ITM.smTab === 'shop') {
+    body = `<div class="matg">${ITM.SHOP.map(([k, cur, p]) => { const pr = itmShopPrice(cur, p), ok = (cur === 'gold' ? S.gold : S.gems || 0) >= pr; return `<div class="matc"><div class="es bc" style="--rc:${ITM.MATS[k].c}">${itmIconHTML(ITM.MATS[k].ic)}<span class="pl">${M[k] || 0}</span></div><div><b style="color:${ITM.MATS[k].c}">${ITM.MATS[k].n}</b><small>${ITM.MATS[k].d}</small><button class="btn sm" ${ok ? '' : 'disabled'} onclick="itmBuy('${k}')">ซื้อ ${cur === 'gold' ? fmt(pr) + ' G' : '💎' + pr}</button></div></div>`; }).join('')}</div>
+      <div class="info-box" style="margin-top:8px;min-height:0;font-size:12.5px"><b style="color:var(--gold)">หลอมรวมหิน</b> · หิน 5 ก้อนรวมเป็นหินขั้นสูงกว่า 1 ก้อน<div class="acts"><button class="btn sm" ${M.st1 >= 5 ? '' : 'disabled'} onclick="itmFuse('st1')">${ITM.MATS.st1.n} x5 ➜ ${ITM.MATS.st2.n} x1</button><button class="btn sm" ${M.st2 >= 5 ? '' : 'disabled'} onclick="itmFuse('st2')">${ITM.MATS.st2.n} x5 ➜ ${ITM.MATS.st3.n} x1</button></div></div>`;
+  } else if (!it) body = '<div class="info-box">ยังไม่ได้สวมอุปกรณ์ · สวมอุปกรณ์ก่อนแล้วค่อยมาตีบวก</div>';
+  else {
+    const big = `<div class="es big q-${it.rarity}${it.set != null ? ' set' : ''} ${ITM.flash ? 'fx-' + ITM.flash : ''}" style="--rc:${itmCol(it)}">${itemIcon(it)}${it.plus ? `<span class="pl">+${it.plus}</span>` : ''}${it.stars ? `<span class="stv">${'★'.repeat(it.stars)}</span>` : ''}</div>`;
+    const nameL = `<div class="inm" style="color:${itmCol(it)}">${esc(it.name)}${it.plus ? ' +' + it.plus : ''}</div><div class="imn">${itemMain(it)}</div>`;
+    if (ITM.smTab === 'enh') {
+      let act = '<b style="color:#ffd23a">ตีบวกสูงสุด +15 แล้ว!</b>';
+      if (it.plus < 15) { const I = itmEnhInfo(it), have = M[I.tier] || 0, okS = have >= I.n, okG = S.gold >= I.gold;
+        act = `<div class="enl"><span>+${it.plus} ➜ <b style="color:#ffd23a">+${it.plus + 1}</b></span><span>โอกาสสำเร็จ <b style="color:${I.rate >= 80 ? '#6dff8a' : I.rate >= 50 ? '#ffd23a' : '#ff8a7a'}">${I.rate}%</b></span></div>
+          <div class="enl"><span class="${okS ? '' : 'lack'}">${itmIconHTML(ITM.MATS[I.tier].ic, 'iic')} ${ITM.MATS[I.tier].n} <b>x${I.n}</b> <small style="color:#a99a80">(มี ${have})</small></span><span class="${okG ? '' : 'lack'}">💰 <b>${fmt(I.gold)} G</b></span></div>
+          ${I.ms ? '<div class="enl ms"><span>✨ ขั้นพิเศษ: สำเร็จแล้วได้ออฟรองใหม่ หรืออัปออฟรองเดิม</span></div>' : `<div class="enl" style="color:#a99a80"><span>ขั้นพิเศษถัดไป +${[3, 6, 9, 12, 15].find(m => m > it.plus)} (ได้ออฟรอง)</span></div>`}
+          ${I.risk ? `<div class="enl"><span style="color:#ff8a7a">พลาดมีโอกาส 50% ระดับลด 1 (ไม่ต่ำกว่า +10)</span><label class="chk ${ITM.charm ? 'on' : ''}" onclick="ITM.charm=!ITM.charm;renderPanel()">${itmIconHTML('mat3', 'iic')} ใช้ยันต์คุ้มครอง (${M.charm || 0})</label></div>` : ''}
+          <div class="acts"><button class="btn gold" ${okS && okG ? '' : 'disabled'} onclick="enhance('${sl}')">⚒️ ตีบวก</button></div>`; }
+      body = `<div class="smt">${big}<div class="smr">${nameL}${act}</div></div><div style="font-size:12px;color:#a99a80;margin-top:8px">ออฟรอง · 🔄 สุ่มช่องนั้นใหม่ด้วย ${ITM.MATS.scroll.n} 1 ม้วน + ${fmt(itmRerollCost(it))} G</div>${itmSubsHTML(it, sl)}`;
+    } else {
+      const sc = BAL.starCost(it), st = it.stars || 0, need = (st + 1) * 2, dups = S.bag.map((b, i) => ({ b, i })).filter(o => XR.canStarUpWithDuplicate(it, o.b));
+      const act = st >= 5 ? '<b style="color:#ffd23a">ดาวเต็ม ★5 แล้ว!</b>' : `<div class="enl"><span>${'★'.repeat(st)}${'☆'.repeat(5 - st)} ➜ <b style="color:#ffd23a">★${st + 1}</b></span><span>ค่าหลัก +20% ต่อดาว</span></div>
+        <div class="enl"><span class="${(M.star || 0) >= need ? '' : 'lack'}">${itmIconHTML('misc31', 'iic')} ${ITM.MATS.star.n} <b>x${need}</b> <small style="color:#a99a80">(มี ${M.star || 0})</small></span><span class="${S.gold >= sc ? '' : 'lack'}">💰 <b>${fmt(sc)} G</b></span></div>
+        <div class="acts"><button class="btn gold" ${(M.star || 0) >= need && S.gold >= sc ? '' : 'disabled'} onclick="itmStar('${sl}')">⭐ หลอมด้วยผลึกดาว</button>${dups.map(o => `<button class="btn sm" ${S.gold >= sc ? '' : 'disabled'} onclick="starUp('${sl}',${o.i})">ใช้ชิ้นซ้ำ Lv${o.b.level}${o.b.plus ? ' +' + o.b.plus : ''}</button>`).join('')}</div>`;
+      body = `<div class="smt">${big}<div class="smr">${nameL}${act}</div></div>`;
+    }
+  }
+  ITM.flash = null;
+  return head('⚒️ ตีเหล็ก', tabs) + `<div class="pbody">${mbar}<div class="estrip">${strip}</div><div id="smithInfo">${body}</div></div>`;
+}
+window.enhance = sl => { const it = S.equip[sl]; if (!it || it.plus >= 15) return; const I = itmEnhInfo(it), M = S.mats;
+  if (S.gold < I.gold) return toast('ทองไม่พอ'); if ((M[I.tier] || 0) < I.n) return toast(`${ITM.MATS[I.tier].n} ไม่พอ (ต้องใช้ ${I.n})`);
+  S.gold -= I.gold; M[I.tier] -= I.n; if (typeof daily === 'function') daily('enhance');
+  if (Math.random() * 100 < I.rate) { it.plus++; const msg = I.ms ? itmMilestone(it) : ''; recalc(); sfx('lvl'); ITM.flash = 'ok'; toast(`✨ ตีบวกสำเร็จ! <b>+${it.plus}</b>${msg ? ' · ' + msg : ''}`); if (typeof achCheck === 'function') achCheck(); }
+  else { let msg = 'ระดับคงเดิม'; if (I.risk && Math.random() < .5) { if (ITM.charm && M.charm > 0) { M.charm--; msg = 'ยันต์คุ้มครองช่วยไว้ ระดับคงเดิม'; } else { it.plus--; msg = `ระดับลดเหลือ +${it.plus}`; } } recalc(); sfx('fail'); ITM.flash = 'fail'; toast(`💥 ตีบวกพลาด… ${msg}`); }
+  selItem = { eq: sl }; renderPanel(); saveGame(true); };
+window.itmReroll = (sl, i) => { const it = S.equip[sl]; if (!it || !it.subStats || !it.subStats[i]) return; const c = itmRerollCost(it); if (!(S.mats.scroll > 0)) return toast(`ไม่มี${ITM.MATS.scroll.n}`); if (S.gold < c) return toast('ทองไม่พอ');
+  const old = it.subStats[i]; it.subStats.splice(i, 1); const s = itmRollSub({ ...it, subStats: it.subStats.concat([old]) }); if (!s) { it.subStats.splice(i, 0, old); return; } it.subStats.splice(i, 0, s);
+  S.mats.scroll--; S.gold -= c; recalc(); sfx('magic'); const g = ITM.GRADE[s.g]; toast(`🔄 ออฟรองใหม่: <b style="color:${g.c}">[${g.n}] ${XEQ.SUBSTAT_META[s.key].shortTh} +${s.value}%</b>`); selItem = { eq: sl }; renderPanel(); saveGame(true); };
+window.itmStar = sl => { const it = S.equip[sl]; if (!it || (it.stars || 0) >= 5) return; const need = ((it.stars || 0) + 1) * 2, c = BAL.starCost(it); if ((S.mats.star || 0) < need || S.gold < c) return;
+  S.mats.star -= need; S.gold -= c; it.stars = (it.stars || 0) + 1; recalc(); sfx('lvl'); ITM.flash = 'ok'; toast(`⭐ เพิ่มดาวสำเร็จ! ${esc(it.name)} ★${it.stars}`); selItem = { eq: sl }; renderPanel(); saveGame(true); };
+window.itmBuy = k => { const e = ITM.SHOP.find(x => x[0] === k); if (!e) return; const pr = itmShopPrice(e[1], e[2]); if (e[1] === 'gold') { if (S.gold < pr) return toast('ทองไม่พอ'); S.gold -= pr; } else { if ((S.gems || 0) < pr) return toast('เพชรไม่พอ'); S.gems -= pr; } S.mats[k] = (S.mats[k] || 0) + 1; sfx('coin'); renderPanel(); };
+window.itmFuse = k => { if (!(S.mats[k] >= 5)) return; const to = k === 'st1' ? 'st2' : 'st3'; S.mats[k] -= 5; S.mats[to] = (S.mats[to] || 0) + 1; sfx('magic'); toast(`หลอมรวมได้ ${ITM.MATS[to].n} x1`); renderPanel(); };
+
+// ---------- hook everything into the game ----------
+(function itmWire() {
+  for (const k of ITM.NEW) if (!SLOTS5.includes(k)) SLOTS5.push(k);
+  SLOT_TH.helmet = 'หมวก'; SLOT_TH.gloves = 'ปลอกแขน'; SLOT_TH.necklace = 'สร้อยคอ'; SLOT_ICON.helmet = '🪖'; SLOT_ICON.gloves = '🧤'; SLOT_ICON.necklace = '📿';
+  const _gg = genGear; genGear = function (level, rarity, slot) { const sl = slot || ITM.ORDER[Math.floor(Math.random() * 8)]; rarity = rarity || itmChestRarity();
+    return itmRollSubs(ITM.NEW.includes(sl) ? itmNewGear(level, rarity, sl) : _gg(level, rarity, sl)); };
+  const _ii = itemIcon; itemIcon = function (it) { const k = itmKey(it); return k ? itmIconHTML(k, 'iic r-' + it.rarity) : _ii(it); };
+  const _ic = itemCanvas; itemCanvas = function (it) { const k = itmKey(it), o = k && itaCell(k); return o || _ic(it); };
+  const _im = itemMain; itemMain = function (it) { if (it.slot === 'helmet') return `DEF +${itmMainVal(it)}`; if (it.slot === 'gloves') return `อัตราคริติคอล +${itmMainVal(it)}%`; if (it.slot === 'necklace') return `ความแรงคริติคอล +${itmMainVal(it)}%`; return _im(it); };
+  // recalc used to clamp HP / SP to the *base* maximum (before title, class and set bonuses), so HP dropped every time a panel closed
+  const _rc = recalc; recalc = function (fill) { itmMigrate(); const hp = S.hp, sp = S.sp, r = _rc.apply(this, arguments); if (!fill && hp > 0) { S.hp = Math.min(hp, S.maxHp); S.sp = Math.min(sp, S.maxSp); if (S.ghostHp < S.hp) S.ghostHp = S.hp; } return r; };
+  // wearing all 8 pieces of one set: a soft pulse of the set's colour under the hero
+  let auT = 0; const _ul = updateLoot; updateLoot = function (dt) { const r = _ul.apply(this, arguments);
+    try { const f = ITM.act[0]; if (f && f.n >= 8 && P && !P.dead && typeof gRing === 'function') { auT -= dt; if (auT <= 0) { auT = 1.5; gRing(P.x, P.y, 8, 62, .9, ISET[f.si][1], 3); } } } catch (e) { } return r; };
+  const _ab = applyBonuses; applyBonuses = function (fill) { const r = _ab.apply(this, arguments); try { itmApplySets(fill); } catch (e) { } return r; };
+  const _cl = collectLoot; collectLoot = function (l, byPet) { if (l.type !== 'mat') return _cl.apply(this, arguments); const fx = byPet ? G.pet : P, D = ITM.MATS[l.val.k]; itmMigrate(); S.mats[l.val.k] = (S.mats[l.val.k] || 0) + l.val.n; text(fx.x, fx.y - 80, `+${l.val.n} ${D.n}`, D.c, 13); sfx('coin'); return true; };
+  const _dl = drawLoot; drawLoot = function (g, l, T) {
+    const key = l.type === 'mat' ? ITM.MATS[l.val.k].ic : l.type === 'pot' ? (l.val === 'hp' ? 'misc20' : 'misc21') : null, o = key && itaCell(key);
+    if (!o) { if (l.type === 'mat') { const y = l.y - l.z; shadow(g, l.x, l.y, 8); g.fillStyle = ITM.MATS[l.val.k].c; g.beginPath(); g.moveTo(l.x, y - 20); g.lineTo(l.x + 7, y - 10); g.lineTo(l.x, y); g.lineTo(l.x - 7, y - 10); g.fill(); return; } return _dl.apply(this, arguments); }
+    const y = l.y - l.z, bob = Math.sin(T * 3 + l.x) * 2, s = l.type === 'mat' ? 30 : 28; shadow(g, l.x, l.y, 9);
+    if (l.type === 'mat' && l.val.k !== 'st1') { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, y - 70, 0, y); gr.addColorStop(0, ITM.MATS[l.val.k].c + '00'); gr.addColorStop(1, ITM.MATS[l.val.k].c + '99'); g.fillStyle = gr; g.fillRect(l.x - 4, y - 70, 8, 70); g.restore(); }
+    g.drawImage(o.cv, l.x - s / 2, y - s + bob, s, s);
+  };
+  if (typeof EXTRA_PANELS !== 'undefined') { EXTRA_PANELS.inv = itmInvPanel; EXTRA_PANELS.smith = itmSmithPanel; }
+  const css = `
+.ii{display:inline-block;aspect-ratio:1;background-repeat:no-repeat;vertical-align:middle;flex:none}
+i.iic{height:1.5em}.slot i.iic{height:86%;width:86%}
+.inv2{display:flex;gap:12px;align-items:flex-start}
+.eqb{flex:none;width:300px}.bagp{flex:1;min-width:0}
+.eqg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;grid-template-areas:"w w h n" "w w a r" "g b o p"}
+.es{position:relative;aspect-ratio:1;border-radius:12px;border:1.5px solid #3a3147;background:radial-gradient(circle at 50% 36%,#283250 0,#131726 58%,#0a0c14 100%);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;box-shadow:inset 0 1px 0 #ffffff14,0 2px 6px #0009;--rc:#6b6375}
+.es[class*="q-"]{border-color:var(--rc);box-shadow:inset 0 -24px 26px -16px var(--rc),inset 0 1px 0 #ffffff26,0 2px 8px #000a}
+.es.q-common{--rc:#8d8780}.es.q-rare{--rc:#38a8f0}.es.q-epic{--rc:#b56cff}.es.q-legendary{--rc:#ffb52a}
+.es>.ii{width:86%;height:86%;filter:drop-shadow(0 3px 4px #000b);position:relative;z-index:1}
+.es.w>.ii{width:94%;height:94%}
+.es.emp{border-style:dashed;border-color:#4a4158;box-shadow:none;background:#0d0a12}
+.es .gh{filter:brightness(0) invert(1);opacity:.1}
+.es .nm{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:9.5px;font-weight:700;color:#efe3c8;text-shadow:0 1px 2px #000,0 0 3px #000;pointer-events:none;z-index:2}
+.es .pl{position:absolute;top:1px;right:5px;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;z-index:2}
+.es .stv{position:absolute;top:3px;left:4px;font-size:8.5px;color:#ffd23a;letter-spacing:-1px;text-shadow:0 1px 2px #000;z-index:2}
+.es .upm{position:absolute;top:2px;left:4px;font-size:10px;color:#6dff8a;text-shadow:0 1px 2px #000;z-index:2}
+.es .lk{position:absolute;bottom:13px;right:2px;font-size:9px;z-index:2}
+.es .nw{position:absolute;top:4px;left:50%;width:6px;height:6px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 5px #ff4d6d;z-index:2}
+.es .sx{position:absolute;inset:0;background:#ff4d6d55;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;z-index:3}
+.es .ck{position:absolute;top:0;right:3px;font-size:11px;font-weight:900;color:#6dff8a;text-shadow:0 1px 2px #000;z-index:2}
+.es.sel{outline:2px solid #ffd23a;outline-offset:1px}
+.es.set::after{content:"◆";position:absolute;left:4px;bottom:1px;font-size:9px;color:var(--rc);text-shadow:0 0 2px #000,0 1px 2px #000;z-index:2;pointer-events:none}.spc .es.set::after,.estrip .es.set::after{display:none}
+.es.an.q-legendary::before,.es.an.set::before,.icard .ihd .es.q-legendary::before,.icard .ihd .es.set::before,.es.big.q-legendary::before,.es.big.set::before{content:"";position:absolute;inset:-45%;background:conic-gradient(from 0deg,transparent 0 78%,var(--rc) 92%,transparent);opacity:.4;animation:esspin 3.4s linear infinite;pointer-events:none}
+@keyframes esspin{to{transform:rotate(360deg)}}
+.es.pw{cursor:default;flex-direction:column;gap:1px;background:linear-gradient(180deg,#2c2138,#15101c);border-color:#c9a24f}
+.es.pw small{font-size:9px;color:#cbb994}.es.pw b{font-size:15px;color:#ffd23a}
+.es.bc{border-radius:10px}
+.setrow{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;min-height:20px}
+.setc{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:12px;border:1px solid var(--sc);color:var(--sc);background:#00000066;cursor:pointer;opacity:.65}.setc.on{opacity:1;box-shadow:0 0 8px -2px var(--sc)}
+.stg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:7px}
+.stg{grid-template-columns:repeat(3,minmax(0,1fr))}.stg>div{background:#ffffff0a;border-radius:8px;padding:3px 6px;display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:11px;overflow:hidden}.stg small{color:#a99a80;white-space:nowrap;font-size:10px}.stg b{color:#ffd23a;font-size:11.5px;white-space:nowrap}
+.tabs.flt{flex-wrap:wrap;margin:6px 0 4px}.tabs.flt button{padding:3px 8px;font-size:11.5px}
+.bbar{display:flex;gap:6px;align-items:center;margin-bottom:6px}.bbar select{background:#211827;color:#f1e6cf;border:1px solid #4b3a55;border-radius:8px;padding:4px 6px;font-size:12px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.matg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:6px}
+.matc{display:flex;gap:8px;align-items:center;background:#ffffff0a;border:1px solid #3a3147;border-radius:10px;padding:6px}
+.matc .es{width:54px;flex:none;cursor:default}.matc b{display:block;font-size:13px}.matc small{display:block;font-size:11px;color:#a99a80;margin:1px 0 3px}
+.setg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
+.setcard{display:flex;gap:8px;align-items:center;background:#ffffff08;border:1px solid #3a3147;border-radius:10px;padding:5px 8px;cursor:pointer;opacity:.75}.setcard.has{opacity:1;border-color:var(--sc)}
+.setcard .ii{height:40px}.setcard b{font-size:12.5px;display:block}.setcard small{font-size:10.5px;color:#a99a80}
+.idlg{position:fixed;inset:0;z-index:60;background:#000c;display:flex;align-items:center;justify-content:center;padding:10px}
+.icard{position:relative;width:min(440px,100%);max-height:100%;overflow:auto;border-radius:16px;border:1.5px solid var(--rc);background:linear-gradient(180deg,#241b31,#110d18);box-shadow:0 0 0 1px #000,0 0 44px -8px var(--rc),0 20px 50px #000;padding:12px}
+.icard .ix{position:absolute;top:4px;right:6px;z-index:3}
+.ihd{display:flex;gap:12px;align-items:center;padding-right:22px}.ihd .es{width:96px;flex:none;cursor:default}
+.inm{font-size:16px;font-weight:800;line-height:1.25}.isb{font-size:11.5px;color:#cbb994;margin-top:3px}.imn{font-size:15px;font-weight:800;color:#ffd23a;margin-top:4px}
+.cmp{font-size:11.5px;font-weight:700;margin-left:6px}.cmp.up{color:#6dff8a}.cmp.dn{color:#ff8a7a}
+.sbs{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.sb{display:flex;align-items:center;gap:7px;font-size:12.5px;background:#ffffff0b;border-radius:8px;padding:4px 8px}
+.sb .gr{flex:none;width:18px;height:18px;border-radius:5px;background:var(--gc,#4b4356);color:#14101a;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center}
+.sb .sn{flex:1}.sb b{color:#fff}.sb.lock{opacity:.5;font-size:11px}.sb .btn{padding:1px 7px}
+.iact{display:flex;gap:6px;flex-wrap:wrap;position:sticky;bottom:-12px;background:linear-gradient(transparent,#110d18 35%);padding:12px 0 2px;margin-top:4px}
+.iact .btn{flex:1;min-width:84px;padding:8px 6px}
+.btn.gold{background:linear-gradient(180deg,#f3c95a,#a8751c);color:#2a1806;border-color:#ffe7a3;text-shadow:none;font-weight:800}
+.setbox{margin-top:8px;border:1px solid var(--sc);border-radius:10px;padding:8px;background:#00000040}
+.seth{display:flex;gap:8px;align-items:center}.seth .ii{height:44px}.seth b{font-size:14px;display:block}.seth small{font-size:11px;color:#a99a80}
+.spc{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:8px 0 4px}.spc .es{cursor:default;border-radius:8px}.spc .es.no{border-style:dashed;border-color:#4a4158}.spc .es.no>.ii{opacity:.5}.spc .es.set{border-color:var(--rc);box-shadow:inset 0 -14px 16px -10px var(--rc)}.spc .es .nm{font-size:8px;white-space:nowrap}
+.sbon{font-size:12px;padding:4px 8px;border-radius:8px;background:#ffffff0a;margin-top:4px;color:#8d8499}.sbon.on{color:#9dffb8;background:#17382a}.sbon b{color:inherit;margin-right:7px}
+.mbar{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;align-items:center}.mbar .mb{display:inline-flex;align-items:center;gap:3px;background:#ffffff0d;border-radius:14px;padding:2px 9px 2px 5px}.mbar .ii{height:22px}
+.estrip{display:grid;grid-template-columns:repeat(8,minmax(0,62px));gap:5px;margin:8px 0}
+.smt{display:flex;gap:12px;align-items:flex-start}.smt .es.big{width:118px;flex:none;cursor:default}.smr{flex:1;min-width:0}
+.enl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:5px;align-items:center}.enl .lack{color:#ff8a7a}.enl.ms{color:#ffd23a;font-size:12px}
+.es.fx-ok{animation:enhok .7s}.es.fx-fail{animation:enhfail .45s}
+@keyframes enhok{0%{transform:scale(1)}35%{box-shadow:0 0 44px 14px #ffd23a;transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes enhfail{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+@media (max-width:640px){.inv2{flex-direction:column;align-items:stretch}.eqb{width:100%;max-width:400px;margin:0 auto}.estrip{grid-template-columns:repeat(8,1fr)}.smt .es.big{width:96px}}
+@media (max-height:500px){.eqb{width:270px}.es .nm{font-size:8.5px}.ihd .es{width:78px}.icard{padding:9px}.smt .es.big{width:92px}.estrip{grid-template-columns:repeat(8,minmax(0,46px))}}`;
+  const st = document.createElement('style'); st.id = 'itmCss'; st.textContent = css; document.head.appendChild(st);
+})();
 
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
