@@ -12990,7 +12990,8 @@ function updateEnemies(dt) {
       if (Math.random() < .5) G.parts.push({ x: e.x + rand(-20, 20), y: e.y, vx: 0, vy: -20, life: .5, max: .5, col: '#a89a7c', size: 6 });
       if (Math.hypot(P.x - e.x, P.y - e.y) <= e.R + P_R + 8) { damagePlayer(e.atk * 1.15, e.x, e.y); e.chargeTime = 0; } continue; }
     if (e.telegraphTimer > 0) { e.telegraphTimer -= dt; if (e.telegraphTimer <= 0) { e.telegraphKind = 'none'; monsterAttack(e); } continue; }
-    if (e.isBoss && d < 480 * K) {
+    if (e.isBoss && e.encountered && d < 560 * K && typeof bossBrain === 'function') { if (bossBrain(e, dt, d, dx, dy)) continue; }
+    else if (e.isBoss && d < 480 * K) {
       e.bossPhaseCd -= dt; const enr = e.hp < e.maxHp * .5;
       if (e.bossPhaseCd <= 0) { e.bossPhaseCd = enr ? 2.45 : 3.4; const roll = Math.random();
         if (roll < .42) { e.telegraphKind = e.attackStyle === 'stampede' ? 'charge' : e.attackStyle === 'scythe' ? 'slash' : 'cast'; e.telegraphMax = e.telegraphTimer = .58; e.chargeDirX = dx / d; e.chargeDirY = dy / d; continue; }
@@ -17608,7 +17609,7 @@ function drawFeats(g, T) {
       case 'vent': { const k = Math.min(1, f.t / 4); g.fillStyle = '#1a0806'; g.beginPath(); g.ellipse(x, y, r * .7, r * .38, 0, 0, TAU); g.fill(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y, 2, x, y, r * .7); gr.addColorStop(0, `rgba(255,${140 + k * 80},40,${.5 + k * .5})`); gr.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * .7, r * .38, 0, 0, TAU); g.fill(); if (k > .75) { g.strokeStyle = 'rgba(255,90,40,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, r, r * .55, 0, 0, TAU); g.stroke(); } break; }
       case 'fire': { g.fillStyle = 'rgba(255,170,60,.12)'; g.beginPath(); g.ellipse(x, y, r * 1.3, r * .7, 0, 0, TAU); g.fill(); g.fillStyle = '#5a3a20'; for (let k = 0; k < 4; k++) { g.save(); g.translate(x, y); g.rotate(k * .8); g.fillRect(-14, -3, 28, 6); g.restore(); } g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { const h = 26 + Math.sin(T * 9 + k * 2) * 6; g.fillStyle = ['#c2280e', '#ff8a1a', '#ffe9a0'][k]; g.beginPath(); g.moveTo(x, y - h * (1 - k * .25)); g.quadraticCurveTo(x + 12 - k * 3, y - 6, x, y + 2); g.quadraticCurveTo(x - 12 + k * 3, y - 6, x, y - h * (1 - k * .25)); g.fill(); } break; }
       case 'quick': { const gr = g.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(90,60,20,.6)'); gr.addColorStop(1, 'rgba(160,120,60,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * .55, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(80,50,20,.4)'; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x, y, r * (.3 + k * .22), r * (.3 + k * .22) * .55, T * .6 + k, 0, 4.5); g.stroke(); } break; }
-      case 'oasis': { g.fillStyle = '#2c9ab0'; g.beginPath(); g.ellipse(x, y, r, r * .5, 0, 0, TAU); g.fill(); g.strokeStyle = '#8ee3f0'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, r * (.5 + .2 * Math.sin(T * 2)), r * .25, 0, 0, TAU); g.stroke(); g.fillStyle = '#5a8a3a'; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; g.beginPath(); g.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r * .5, 8, 4, a, 0, TAU); g.fill(); } break; }
+      case 'oasis': { if (typeof DA !== 'undefined' && DA.ready && DA.S[15]) { const s = DA.S[15], kk = r * 2.5 / (s.width / 1.25 * s._k), cw = s.width / 1.25 * s._k * kk; g.drawImage(s, x - cw / 2, y - s._dh * kk * .56, s._dw * kk, s._dh * kk); g.strokeStyle = `rgba(225,255,250,${.35 + .25 * Math.sin(T * 2)})`; g.lineWidth = 2; g.beginPath(); g.ellipse(x - r * .05, y + r * .04, r * (.3 + .22 * ((T * .5) % 1)), r * (.14 + .1 * ((T * .5) % 1)), 0, 0, TAU); g.stroke(); break; } g.fillStyle = '#2c9ab0'; g.beginPath(); g.ellipse(x, y, r, r * .5, 0, 0, TAU); g.fill(); g.strokeStyle = '#8ee3f0'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, r * (.5 + .2 * Math.sin(T * 2)), r * .25, 0, 0, TAU); g.stroke(); g.fillStyle = '#5a8a3a'; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; g.beginPath(); g.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r * .5, 8, 4, a, 0, TAU); g.fill(); } break; }
       case 'ring': { g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(180,255,200,.35)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, r, r * .5, 0, 0, TAU); g.stroke(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + T * .3; g.fillStyle = k % 2 ? '#f9a8d4' : '#fef08a'; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * .5, 4, 0, TAU); g.fill(); } for (let k = 0; k < 4; k++) { const a = T * (1 + k * .3) + k; g.fillStyle = '#d9fbe0'; g.globalAlpha = .7; g.beginPath(); g.arc(x + Math.cos(a) * r * .6, y - 20 - Math.sin(a * 1.7) * 14, 2.4, 0, TAU); g.fill(); } break; }
       case 'spore': { const pulse = 1 + Math.sin(T * 3 + f.ph) * .05; g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 2, 18, 6, 0, 0, TAU); g.fill(); g.fillStyle = '#e8dcc0'; g.fillRect(x - 4, y - 16, 8, 16); g.fillStyle = '#8a3ac8'; g.beginPath(); g.ellipse(x, y - 18, 18 * pulse, 12 * pulse, 0, Math.PI, 0); g.fill(); g.fillStyle = '#d8f040'; for (const [dx, dy] of [[-8, -22], [5, -25], [10, -19], [-2, -27]]) { g.beginPath(); g.arc(x + dx, y + dy, 2.2, 0, TAU); g.fill(); } break; }
       case 'bog': { const gr = g.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(60,80,20,.75)'); gr.addColorStop(.8, 'rgba(70,90,30,.5)'); gr.addColorStop(1, 'rgba(70,90,30,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * .55, 0, 0, TAU); g.fill(); for (let k = 0; k < 3; k++) { const u = (T * .7 + k / 3 + f.ph) % 1, bx = x + Math.cos(k * 2.3 + f.ph) * r * .5, by = y + Math.sin(k * 2.3) * r * .25; g.strokeStyle = `rgba(190,230,80,${1 - u})`; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by - u * 6, 2 + u * 5, 0, TAU); g.stroke(); } break; }
@@ -18366,7 +18367,7 @@ body.pt .cs3poses{bottom:4px}
 const WX_SET = {
   village: [['clear', 5], ['rain', 3], ['storm', 1], ['snow', 1.2]], forest: [['clear', 4], ['rain', 3], ['storm', 2]],
   swamp: [['rain', 4], ['storm', 3], ['clear', 2]], ruins: [['clear', 4], ['rain', 3], ['storm', 1]],
-  frost: [['snow', 5], ['blizzard', 3], ['clear', 1]], desert: [['clear', 8], ['rain', 1]]
+  frost: [['snow', 5], ['blizzard', 3], ['clear', 1]], desert: [['clear', 1]]
 };
 const WX_INFO = { clear: ['🌤️', 'ท้องฟ้าแจ่มใส'], rain: ['🌧️', 'ฝนตก'], storm: ['⛈️', 'พายุฝนฟ้าคะนอง'], snow: ['❄️', 'หิมะตก'], blizzard: ['🌨️', 'พายุหิมะ'] };
 const WX_TI = { clear: 0, rain: .75, storm: 1, snow: .7, blizzard: 1 };
@@ -20240,6 +20241,377 @@ function spinFX(dur, r, cols, opt = {}) { G.fx.push({ type: 'vortex2', t: 0, dur
 })();
 
 (function () { const _ur = useRank; useRank = function (d) { G._skEl = d && d.el; try { return _ur.apply(this, arguments); } finally { G._skEl = null; } }; })();
+
+// ================= NEW SKILL SETS: dual / gunner / mage / hammer / spear / fist / healer (greatsword has its own file) =================
+// every skill is one function (c, D, T, el): D(k) = damage share, T = power tier 1..5, el = element. Base skills and rank skills share them.
+const SK = (() => {
+  const face = a => { P.fx = Math.cos(a); P.fy = Math.sin(a); if (Math.abs(P.fx) > .05) P.face = Math.sign(P.fx); };
+  const ALIAS = { gunner: { atk0: 'shoot', atk1: 'shoot', atk2: 'shoot', heavy: 'slam', nova: 'buff' } };
+  const act = (n, d) => rigAct((ALIAS[S.cls] && ALIAS[S.cls][n]) || n, { d }) || d * .45;
+  const pal = el => (typeof elCol === 'function' ? elCol(el) : ['#fff', '#fff', '#fff', '#fff']);
+  const ghost = () => { if (P.rig) P.rig.ghosts.push({ x: P.x, y: P.y, z: P.z, face: P.face, J: P.rig.J, life: .25 }); };
+  const lunge = (a, L, t = .16) => { const n = 8; P.invuln = Math.max(P.invuln, t + .15); for (let i = 0; i < n; i++) later(i * t / n, () => { moveEnt(P, Math.cos(a) * L / n, Math.sin(a) * L / n * .8, P_R); if (i % 2 === 0) ghost(); }); };
+  const blink = (x, y) => { ghost(); fx3Impact(P.x, P.y, 'dark', .5, 40); for (let k = 0; k < 6 && !canStand(x, y, P_R); k++) { x = (x + P.x) / 2; y = (y + P.y) / 2; } P.x = x; P.y = y; ghost(); };
+  const blast = (x, y, r, el, raw, o = {}) => { const C = pal(el); hitCircle(x, y, r, raw, { el, skill: 1, kb: o.kb ?? 1.4, stun: o.stun ?? .3, noHaz: o.noHaz, ult: o.ult });
+    if (el === 'fire' && !o.small) fx3Explosion(x, y, 'fire', Math.min(70, r * .45)); else fx3Impact(x, y, el, o.small ? .7 : 1.3, 20); gRing(x, y, 10, r * 1.2, .45, C[1], o.small ? 5 : 9); fx3Ground(x, y, .5 + r / 260);
+    if (!o.small) { const d = addDecal(x, y, r * .7, o.crack ? 'crack' : elDecal(el), 6); if (el !== 'physical') d.col = C[2]; } shake(o.small ? 3 : 6 + r / 50); };
+  const line = (x, y, a, len, w, el, raw, o = {}) => { const C = pal(el); hitLine(x, y, a, len, w, raw, { el, skill: 1, kb: o.kb ?? 1, stun: o.stun ?? .2, melee: o.melee });
+    addFx({ type: 'thrust', x, y, ang: a, len, w: w * .8, col: C[1], dur: .35 }); for (let i = 1; i <= 4; i++) later(i * .02, () => fx3Impact(x + Math.cos(a) * len * i / 5, y + Math.sin(a) * len * i / 5 * .8, el, .45, 30)); };
+  const bolt = (x, y, el = 'lightning') => { const C = pal(el); G.vfx.bolts.push({ x1: x + rand(-30, 30), y1: y - 340, x2: x, y2: y, life: .32, maxLife: .32, color: C[1], width: 6, seed: Math.random() * 99 }); addLight(x, y, 140, C[1], .3, 15); };
+  const pillar = (x, y, el, r = 60) => { const C = pal(el); beam(x, y, r * .5, C[1], .5); addFx({ type: 'pillar', x, y, r, col: C[1], dur: .6 }); };
+  const rain = (cx, cy, R, n, el, raw, every = .07, o = {}) => { for (let i = 0; i < n; i++) later(i * every, () => { const b = rand(0, TAU), d = Math.sqrt(Math.random()) * R; zoneAt(cx + Math.cos(b) * d, cy + Math.sin(b) * d * .6, o.r || 70, o.delay ?? .25, raw, { el, fx: o.fx || 'boom', stun: o.stun }); }); };
+  const heal = f => { const v = Math.round(S.maxHp * f * (1 + (S.subStats.healBonus || 0) / 100)); S.hp = Math.min(S.maxHp, S.hp + v); text(P.x, P.y - 130, '+' + v, '#6dff8a', 18); for (let i = 0; i < 12; i++) G.parts.push({ x: P.x + rand(-24, 24), y: P.y - rand(10, 90), vx: 0, vy: -rand(40, 90), life: .8, max: .8, col: '#9dffb8', size: 3, glow: 1 }); };
+  const spin = (dur, r, el, raw, ticks, o = {}) => { rigAct('spin', { d: dur }); const C = pal(el); if (typeof spinFX === 'function') spinFX(dur + .1, r, [C[0], C[1], C[2]]);
+    for (let k = 0; k < ticks; k++) later(.06 + k * dur / ticks, () => { if (o.pull) for (const e of alive()) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < r * 1.8 && !e.isBoss) { e.x += (P.x - e.x) * .1; e.y += (P.y - e.y) * .1; } } hitCircle(P.x, P.y, r, raw / ticks, { el, skill: 1, kb: .3, melee: 1, noHaz: 1 }); sfx('swing'); }); };
+  const vortex = (x, y, r, dur, el, follow) => G.vfx.vortex.push({ x, y, r, life: dur, maxLife: dur, spin: 1, theme: el === 'fire' ? 'flame' : el === 'ice' ? 'water' : el === 'lightning' ? 'lightning' : el === 'dark' ? 'shadow' : 'wind', followPlayer: !!follow, blades: 4 });
+  return { face, act, pal, ghost, lunge, blink, blast, line, bolt, pillar, rain, heal, spin, vortex };
+})();
+const CLS_SK = {};   // cls -> { base: [[fn, el, name, short, desc, up]] x5, rank: [[fn, el, name, emoji, desc, params]] x7 }
+
+// ---------------- ⚔ DUAL BLADES (Blader): shadow assassin ----------------
+{ const { face, act, lunge, blink, blast, line, bolt, spin, ghost, pal } = SK;
+  const X = (a, r, col, k) => { addFx({ type: 'xslash', x: P.x, y: P.y, ang: a, r, arc: 2.6, col, dur: .3, flip: k }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a + .6, r, arc: 2.2, col: '#ffffff', dur: .26, big: 1, flip: !k }); };
+  const twinStorm = (c, D, T, el) => { const a = aim(480); face(a); const dl = act('atk2', .32), sx = P.x, sy = P.y, L = 170 + T * 25; lunge(a, L, .16);
+    later(Math.max(.16, dl), () => { line(sx, sy, a, L + 60, 90, el, D(.5), { melee: 1 }); X(a, 130, pal(el)[1], 0); hitArc(P.x, P.y, a, 140, 2.6, D(.5), { el, skill: 1, kb: 1.2, melee: 1 });
+      if (T >= 3) for (const o of [-.25, .25]) shoot({ ang: a + o, speed: 760, raw: D(.25), el, skill: 1, kind: 'crescent', r: 26, pierce: true, range: 460, col: pal(el)[1] }); shake(6); sfx('crit'); }); };
+  const shadowStep = (c, D, T, el) => { const e = nearestEnemy(P.x, P.y, 420 + T * 30); const a = e ? Math.atan2(e.y - P.y, e.x - P.x) : Math.atan2(P.fy, P.fx);
+    const tx = e ? e.x + Math.cos(a) * (e.R + 40) : P.x + Math.cos(a) * 200, ty = e ? e.y + Math.sin(a) * (e.R + 30) : P.y + Math.sin(a) * 140; blink(tx, ty); face(a + Math.PI); P.invuln = Math.max(P.invuln, .4); act('atk1', .3);
+    later(.1, () => { hitArc(P.x, P.y, a + Math.PI, 130, 2.4, D(1), { el, skill: 1, kb: 1.6, stun: .5, melee: 1, crit: T >= 4 ? 1 : 0 }); X(a + Math.PI, 120, pal(el)[1], 1); G.hitStop = Math.max(G.hitStop, .07); camPunch(.04); sfx('crit'); }); };
+  const bladeStorm = (c, D, T, el) => spin(.9 + T * .1, 140 + T * 8, el, D(1), 6 + T, { pull: T >= 3 });
+  const daggerFan = (c, D, T, el) => { const a = aim(560); face(a); act('atk0', .25); const n = 5 + T;
+    for (let w = 0; w < (T >= 4 ? 2 : 1); w++) later(.08 + w * .18, () => { for (let i = 0; i < n; i++) shoot({ ang: a + (i - (n - 1) / 2) * .13, speed: 820, raw: D(1 / n / (T >= 4 ? 1.6 : 1)), el, skill: 1, kind: 'crescent', r: 16, pierce: T >= 3, range: 520, col: pal(el)[1] }); sfx('swing'); }); };
+  const thousandShadows = (c, D, T, el) => { const hits = Math.min(8, 4 + T), list = alive().filter(e => Math.hypot(e.x - P.x, e.y - P.y) < 520).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)); P.invuln = Math.max(P.invuln, hits * .12 + .6);
+    for (let i = 0; i < hits; i++) later(i * .11, () => { const e = list.length ? list[i % list.length] : null; if (e && e.hp > 0) { const b = rand(0, TAU); blink(e.x + Math.cos(b) * (e.R + 30), e.y + Math.sin(b) * (e.R + 20)); face(Math.atan2(e.y - P.y, e.x - P.x)); }
+      act(i % 2 ? 'atk1' : 'atk0', .14); hitCircle(P.x, P.y, 120, D(.6 / hits), { el, skill: 1, kb: .3, stun: .3, melee: 1, noHaz: 1 }); X(rand(0, TAU), 110, pal(el)[1], i % 2); sfx('crit'); });
+    later(hits * .11 + .15, () => { act('heavy', .4); blast(P.x, P.y, 200 + T * 10, el, D(.4), { kb: 2, stun: .6, ult: 1 }); X(0, 230, pal(el)[1], 0); X(Math.PI / 2, 230, '#ffffff', 1); G.flash = .3; camPunch(.06); }); };
+  const cloneStar = (c, D, T, el) => { const a0 = aim(400); act('nova', .5); for (let k = 0; k < 5; k++) later(k * .07, () => { const b = a0 + k * TAU / 5; ghost(); line(P.x - Math.cos(b) * 160, P.y - Math.sin(b) * 110, b, 320, 70, el, D(.2), { melee: 1 }); }); later(.4, () => blast(P.x, P.y, 160, el, D(.2), { small: 1 })); };
+  const zigzag = (c, D, T, el) => { let a = aim(500); for (let i = 0; i < 4; i++) later(i * .15, () => { const b = a + (i % 2 ? .7 : -.7), sx = P.x, sy = P.y; face(b); act('atk2', .14); lunge(b, 150, .1); later(.1, () => { line(sx, sy, b, 190, 80, el, D(.22), { melee: 1 }); bolt(P.x, P.y, el); }); }); later(.65, () => { blast(P.x, P.y, 170, el, D(.12), {}); }); };
+  const moonWave = (c, D, T, el) => { const a = aim(600); face(a); act('heavy', .5); later(.2, () => { shoot({ ang: a, speed: 620, raw: D(.7), el, skill: 1, kind: 'crescent', r: 70, pierce: true, range: 720, col: pal(el)[1] }); for (const o of [-.3, .3]) shoot({ ang: a + o, speed: 560, raw: D(.15), el, skill: 1, kind: 'crescent', r: 40, pierce: true, range: 560, col: pal(el)[0] }); X(a, 170, pal(el)[1], 0); shake(8); }); };
+  CLS_SK.dual = { base: [[twinStorm, 'wind', 'พายุดาบคู่', 'ดาบคู่พายุ', 'พุ่งตัดผ่านศัตรูพร้อมฟันไขว้ 2 คม ขั้นสูงปล่อยคลื่นดาบพายุตามไปด้วย', 'พุ่งไกลขึ้น + คลื่นดาบ 2 สาย'],
+      [shadowStep, 'dark', 'ก้าวเงาพริบตา', 'ก้าวเงา', 'หายตัวไปโผล่หลังศัตรูที่ใกล้ที่สุดแล้วแทงสวนจากด้านหลัง ทำให้มึนงง', 'ไกลขึ้น + ขั้น 4 คริติคอลแน่นอน'],
+      [bladeStorm, 'wind', 'พายุใบมีดหมุน', 'ใบมีดหมุน', 'หมุนตัวเป็นพายุใบมีดรอบตัว ฟันศัตรูรอบด้านต่อเนื่อง ขั้นสูงดูดศัตรูเข้ามา', 'หมุนนานขึ้น + ดูดศัตรู'],
+      [daggerFan, 'lightning', 'ฝนมีดสายฟ้า', 'ฝนมีด', 'ซัดใบมีดสายฟ้ากระจายเป็นรูปพัด ขั้นสูงทะลุศัตรูและซัด 2 ระลอก', 'ใบมีดมากขึ้น + ทะลุ + 2 ระลอก'],
+      [thousandShadows, 'dark', 'พันเงาร่ายรำ', 'พันเงา', 'อัลติเมท: หายตัวฟันศัตรูรอบสนามสูงสุด 8 ครั้ง แล้วปิดท้ายด้วยฟันกากบาทยักษ์', 'ฟันเพิ่ม + กากบาทใหญ่ขึ้น']],
+    rank: [[twinStorm, 'wind', 'พายุดาบคู่ทะลวงฟ้า', '🌪️', 'พุ่งฟันไขว้ทะลุแนวพร้อมคลื่นดาบพายุ'], [cloneStar, 'dark', 'ดาวห้าแฉกเงามรณะ', '⭐', 'แยกร่างเงา 5 ร่างฟันผ่านตัวเป็นรูปดาว'], [bladeStorm, 'lightning', 'พายุใบมีดอัสนี', '⚡', 'หมุนตัวเป็นพายุใบมีดสายฟ้า ดูดศัตรูเข้ามาฟัน'],
+      [zigzag, 'lightning', 'สายฟ้าฟันซิกแซก', '🌩️', 'พุ่งฟันซิกแซก 4 ครั้งพร้อมสายฟ้าฟาด'], [moonWave, 'dark', 'จันทร์เสี้ยวทมิฬยักษ์', '🌙', 'ฟันคลื่นจันทร์เสี้ยวยักษ์ทะลุทั้งแนว'], [shadowStep, 'dark', 'เงามรณะลอบสังหาร', '🗡️', 'หายตัวไปหลังศัตรูแล้วแทงคริติคอลแรงพิเศษ'],
+      [thousandShadows, 'light', 'พันเงาเทพจันทรา', '🌕', 'หายตัวฟันรอบสนามแล้วปิดด้วยกากบาทแสง']] }; }
+
+// ---------------- 🔫 GUNNER (Ranger) ----------------
+{ const { face, act, lunge, blast, line, bolt, spin, rain, pal } = SK;
+  const railShot = (c, D, T, el) => { const a = aim(900); face(a); act('heavy', .45); later(.22, () => { shoot({ ang: a, speed: 1500, raw: D(.6), el, skill: 1, kind: 'rail', pierce: true, r: 12, range: 900, col: pal(el)[1] }); line(P.x, P.y, a, 820, 60, el, D(.4)); camPunch(.04); shake(6); sfx('shot'); }); };
+  const scatter = (c, D, T, el) => { const a = aim(380); face(a); act('atk2', .3); later(.12, () => { const n = 7 + T; for (let i = 0; i < n; i++) shoot({ ang: a + (i - (n - 1) / 2) * .09, speed: 900 + rand(-80, 80), raw: D(1 / n), el, skill: 1, kind: 'bullet', r: 7, range: 330, col: pal(el)[1] });
+      hitArc(P.x, P.y, a, 160, 1.4, D(.2), { el, skill: 1, kb: 2.4 }); lunge(a + Math.PI, 80 + T * 10, .12); shake(7); sfx('shot'); }); };
+  const mines = (c, D, T, el) => { const a = aim(400); face(a); act('throw', .4); const n = 2 + Math.ceil(T / 2);
+    for (let i = 0; i < n; i++) later(.15 + i * .08, () => { const b = a + (i - (n - 1) / 2) * .4, d = 180 + i * 30, x = P.x + Math.cos(b) * d, y = P.y + Math.sin(b) * d * .7; addDecal(x, y, 24, 'scorch', 2);
+      later(.55, () => blast(x, y, 110 + T * 8, el, D(1 / n), { kb: 1.8 })); }); };
+  const spinFire = (c, D, T, el) => { const dur = .9 + T * .1; spin(dur, 60, el, 0, 1); for (let k = 0; k < 12 + T * 2; k++) later(k * dur / (12 + T * 2), () => { const b = k * .62; shoot({ ang: b, speed: 900, raw: D(1 / (12 + T * 2)), el, skill: 1, kind: 'bullet', r: 7, range: 420, col: pal(el)[1], hand: k % 2 }); }); };
+  const orbital = (c, D, T, el) => { const e = nearestEnemy(P.x, P.y, 700), x = e ? e.x : P.x + P.fx * 260, y = e ? e.y : P.y + P.fy * 180; act('nova', .6); G.flash = .15;
+    rain(x, y, 220, 10 + T * 2, el, D(.06), .06, { r: 70, delay: .3 }); later(1.3, () => { for (let i = 0; i < 3; i++) bolt(x + rand(-20, 20), y, 'light'); beam(x, y, 60, '#fff4c2', .8); blast(x, y, 240, el, D(.4), { kb: 2.2, stun: .8, ult: 1 }); G.flash = .35; camPunch(.07); }); };
+  const missiles = (c, D, T, el) => { act('atk1', .4); const n = 6 + T; for (let i = 0; i < n; i++) later(i * .06, () => { const e = alive()[i % Math.max(1, alive().length)]; shoot({ ang: aim(800) + rand(-1, 1), speed: 520, raw: D(1 / n), el, skill: 1, kind: 'missile', r: 9, range: 950, col: pal(el)[1], homing: 1, lock: e, explode: 80 }); sfx('shot'); }); };
+  const laserSweep = (c, D, T, el) => { const a0 = aim(800); act('heavy', 1); for (let k = 0; k < 8; k++) later(.15 + k * .07, () => { const a = a0 - .7 + k * .2; face(a); line(P.x, P.y, a, 760, 50, el, D(.12)); }); later(.8, () => shake(8)); };
+  const chainShot = (c, D, T, el) => { const a = aim(700); face(a); act('heavy', .4); later(.15, () => { let src = { x: P.x, y: P.y - 40 }; const hit = new Set();
+    for (let j = 0; j < 6 + T; j++) { const e = alive().filter(o => !hit.has(o)).sort((p, q) => Math.hypot(p.x - src.x, p.y - src.y) - Math.hypot(q.x - src.x, q.y - src.y))[0]; if (!e || Math.hypot(e.x - src.x, e.y - src.y) > 420) break; hit.add(e);
+      const s0 = src; later(j * .07, () => { G.vfx.bolts.push({ x1: s0.x, y1: s0.y, x2: e.x, y2: e.y - e.R, life: .3, maxLife: .3, color: pal(el)[1], width: 5, seed: Math.random() * 99 }); hitEnemy(e, D(.15), { el, skill: 1, stun: .4 }); fx3Impact(e.x, e.y, el, .8, 30); }); src = { x: e.x, y: e.y - e.R }; } sfx('shot'); }); };
+  CLS_SK.gunner = { base: [[railShot, 'lightning', 'เรลกันทะลวงแนว', 'เรลกัน', 'ยิงกระสุนเรลกันพลังสูงทะลุศัตรูทั้งแนวยาว', 'ดาเมจสูงขึ้น'], [scatter, 'fire', 'ลูกปรายเพลิงถีบถอย', 'ลูกปราย', 'ยิงลูกปรายเพลิงกระจายระยะใกล้ กระเด็นศัตรูพร้อมถีบตัวถอยหลัง', 'กระสุนมากขึ้น + ถอยไกลขึ้น'],
+      [mines, 'fire', 'ทุ่นระเบิดเพลิง', 'ทุ่นระเบิด', 'ขว้างทุ่นระเบิดหลายลูกไปข้างหน้า ระเบิดพร้อมกันเป็นแนว', 'ทุ่นระเบิดมากขึ้น + วงกว้างขึ้น'], [spinFire, 'wind', 'หมุนตัวกราดยิง', 'กราดยิง', 'หมุนตัวยิงกระสุนพายุรอบทิศ 360 องศา', 'ยิงเร็วขึ้น + นานขึ้น'],
+      [orbital, 'light', 'ดาวเทียมพิพากษา', 'ดาวเทียม', 'อัลติเมท: เรียกดาวเทียมระดมยิงใส่พื้นที่ แล้วปิดท้ายด้วยลำแสงยักษ์', 'ระดมยิงมากขึ้น']],
+    rank: [[scatter, 'wind', 'ลูกปรายพายุ', '💨', 'ยิงลูกปรายกระจายพร้อมถีบตัวถอย'], [mines, 'fire', 'สนามทุ่นระเบิดเพลิง', '💣', 'ขว้างทุ่นระเบิดเพลิงหลายลูกระเบิดเป็นแนว'], [railShot, 'light', 'เรลกันแสงทะลวง', '🔆', 'ยิงเรลกันแสงทะลุทั้งแนว'], [missiles, 'fire', 'ห่าจรวดนำวิถี', '🚀', 'ยิงจรวดติดตามเป้าหมายหลายลูก'],
+      [chainShot, 'lightning', 'กระสุนสายฟ้าเด้งต่อ', '⚡', 'กระสุนสายฟ้ากระโดดต่อเนื่องไปหาศัตรูหลายตัว'], [laserSweep, 'fire', 'เลเซอร์กวาดล้าง', '🔥', 'ยิงลำแสงกวาดเป็นพัดกว้าง'], [orbital, 'light', 'ปืนเทพพิพากษาสวรรค์', '🛰️', 'ดาวเทียมระดมยิงพื้นที่แล้วยิงลำแสงยักษ์']] }; }
+
+// ---------------- 🔮 MAGE ----------------
+{ const { face, act, blast, line, bolt, rain, vortex, spin, pal } = SK;
+  const fireball = (c, D, T, el) => { const a = aim(700); face(a); act('atk2', .4); later(.2, () => { shoot({ ang: a, speed: 520, raw: D(.4), el, skill: 1, kind: 'fireball', r: 22 + T * 2, range: 620, col: pal(el)[1], explode: 120 + T * 12 });
+      if (T >= 3) for (const o of [-.35, .35]) shoot({ ang: a + o, speed: 480, raw: D(.2), el, skill: 1, kind: 'fireball', r: 14, range: 520, col: pal(el)[1], explode: 80 }); sfx('magic'); }); };
+  const iceLine = (c, D, T, el) => { const a = aim(600); face(a); act('nova', .4); const n = 6 + T; for (let i = 1; i <= n; i++) later(.15 + i * .05, () => { const x = P.x + Math.cos(a) * i * 70, y = P.y + Math.sin(a) * i * 50;
+      spike(x, y, rand(60, 90), rand(16, 22), rand(-.2, .2), '#cdefff', 'ice', 1.2, 0); hitCircle(x, y, 60, D(1 / n), { el, skill: 1, slow: 2, kb: .4, noHaz: 1 }); fx3Impact(x, y, el, .5, 10); }); };
+  const thunderRing = (c, D, T, el) => { act('nova', .5); const n = 6 + T; for (let i = 0; i < n; i++) later(.1 + i * .08, () => { const b = i / n * TAU, x = P.x + Math.cos(b) * 150, y = P.y + Math.sin(b) * 100; bolt(x, y, el); hitCircle(x, y, 80, D(1 / n), { el, skill: 1, stun: .4, noHaz: 1 }); fx3Impact(x, y, el, .7, 10); });
+    P.superArmorT = Math.max(P.superArmorT || 0, 1.5); };
+  const blackHole = (c, D, T, el) => { const e = nearestEnemy(P.x, P.y, 600), x = e ? e.x : P.x + P.fx * 220, y = e ? e.y : P.y + P.fy * 150; act('heavy', .6); const dur = 1.4 + T * .15;
+    G.vfx.vortex.push({ x, y, r: 160, life: dur, maxLife: dur, spin: -1, theme: 'shadow', blades: 0 }); for (let k = 0; k < 10; k++) later(k * dur / 10, () => { for (const o of alive()) { const d = Math.hypot(o.x - x, o.y - y); if (d < 280 && !o.isBoss) { o.x += (x - o.x) * .15; o.y += (y - o.y) * .15; } } hitCircle(x, y, 150, D(.04), { el, skill: 1, kb: 0, noHaz: 1 }); });
+    later(dur, () => { blast(x, y, 200, el, D(.6), { kb: 2.4, stun: .8 }); G.flash = .2; }); };
+  const meteors = (c, D, T, el) => { act('nova', .8); G.flash = .2; const e = nearestEnemy(P.x, P.y, 700), x = e ? e.x : P.x, y = e ? e.y : P.y; for (let i = 0; i < 8 + T * 2; i++) later(.2 + i * .12, () => { const b = rand(0, TAU), d = Math.sqrt(Math.random()) * 260, X = x + Math.cos(b) * d, Y = y + Math.sin(b) * d * .6;
+      zoneAt(X, Y, 100, .35, D(.06), { el, fx: 'meteor' }); later(.35, () => { fx3Explosion(X, Y, el === 'fire' ? 'fire' : el, 50); shake(5); }); }); later(.2 + (8 + T * 2) * .12 + .4, () => blast(x, y, 260, el, D(.3), { ult: 1, stun: .8 })); };
+  const blizzard = (c, D, T, el) => { act('nova', .5); const dur = 2 + T * .2; vortex(P.x, P.y, 170, dur, el, 1); for (let k = 0; k < 10; k++) later(k * dur / 10, () => { hitCircle(P.x, P.y, 180, D(.1), { el, skill: 1, slow: 2, kb: .2, noHaz: 1 }); for (let i = 0; i < 3; i++) spike(P.x + rand(-160, 160), P.y + rand(-100, 100), rand(30, 50), 12, 0, '#cdefff', 'ice', .6, 0); }); };
+  const arcBeam = (c, D, T, el) => { const a = aim(800); face(a); act('heavy', .9); for (let k = 0; k < 6; k++) later(.15 + k * .1, () => { line(P.x, P.y, a, 780, 90, el, D(.16)); beam(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 40, 30, pal(el)[1], .25); }); };
+  const nova = (c, D, T, el) => { act('nova', .5); later(.25, () => { blast(P.x, P.y, 230, el, D(.7), { kb: 2.6, stun: .5 }); for (let i = 0; i < 12; i++) { const b = i / 12 * TAU; spike(P.x + Math.cos(b) * 150, P.y + Math.sin(b) * 95, rand(60, 90), 18, Math.cos(b) * .3, el === 'ice' ? '#cdefff' : pal(el)[1], el === 'ice' ? 'ice' : 'rock', 1, i * .01); } G.flash = .2; }); };
+  CLS_SK.mage = { base: [[fireball, 'fire', 'ลูกไฟระเบิดใหญ่', 'ลูกไฟ', 'ยิงลูกไฟขนาดใหญ่ระเบิดเป็นวงกว้าง ขั้นสูงยิงลูกไฟเล็กเสริม 2 ลูก', 'ระเบิดใหญ่ขึ้น + ลูกไฟเสริม'], [iceLine, 'ice', 'แนวหอกน้ำแข็ง', 'หอกน้ำแข็ง', 'เสกหอกน้ำแข็งผุดเรียงแถวไปข้างหน้า ทำให้ศัตรูช้าลง', 'แถวยาวขึ้น'],
+      [thunderRing, 'lightning', 'วงแหวนอัสนีพิทักษ์', 'วงอัสนี', 'สายฟ้าฟาดเป็นวงรอบตัว พร้อมเกราะกันชะงักชั่วครู่', 'สายฟ้ามากขึ้น'], [blackHole, 'dark', 'หลุมดำดูดกลืน', 'หลุมดำ', 'สร้างหลุมดำดูดศัตรูเข้ามาแล้วระเบิดยุบตัว', 'ดูดนานขึ้น'],
+      [meteors, 'fire', 'พายุอุกกาบาตล้างโลก', 'อุกกาบาต', 'อัลติเมท: อุกกาบาตตกถล่มพื้นที่ แล้วระเบิดใหญ่ปิดท้าย', 'อุกกาบาตมากขึ้น']],
+    rank: [[iceLine, 'ice', 'หอกน้ำแข็งพันเล่ม', '❄️', 'หอกน้ำแข็งผุดเป็นแนวยาว'], [fireball, 'fire', 'ลูกไฟสามสายระเบิด', '🔥', 'ยิงลูกไฟใหญ่พร้อมลูกไฟเสริม'], [blizzard, 'ice', 'พายุหิมะรอบกาย', '🌨️', 'พายุหิมะหมุนรอบตัวทำร้ายศัตรูต่อเนื่อง'], [arcBeam, 'lightning', 'ลำแสงอาร์เคนสายฟ้า', '⚡', 'ยิงลำแสงสายฟ้าทะลุแนวต่อเนื่อง'],
+      [blackHole, 'dark', 'หลุมดำมหาภัย', '🕳️', 'หลุมดำดูดศัตรูแล้วระเบิด'], [nova, 'ice', 'ยุคน้ำแข็งสิ้นกาล', '🧊', 'ระเบิดน้ำแข็งรอบตัวพร้อมหอกน้ำแข็งวงใหญ่'], [meteors, 'light', 'ดาวตกแห่งสวรรค์', '☄️', 'ดาวตกถล่มพื้นที่แล้วระเบิดแสง']] }; }
+
+// ---------------- 🔨 HAMMER ----------------
+{ const { face, act, lunge, blast, line, bolt, spin, pal } = SK;
+  const shockCone = (c, D, T, el) => { const a = aim(400); face(a); const dl = act('slam', .55); later(dl, () => { blast(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 40, 110, el, D(.4), { crack: 1, kb: 1.6 });
+      for (let i = 1; i <= 4 + T; i++) later(i * .05, () => { const x = P.x + Math.cos(a) * (60 + i * 55), y = P.y + Math.sin(a) * (40 + i * 40); spike(x, y, rand(50, 80), 20, rand(-.3, .3), '#8a7a68', 'rock', .8, 0); hitCircle(x, y, 70, D(.6 / (4 + T)), { el, skill: 1, kb: 1.2, noHaz: 1 }); }); camPunch(.05); }); };
+  const hammerSpin = (c, D, T, el) => spin(1 + T * .12, 150 + T * 8, el, D(1), 6 + T, { pull: 1 });
+  const thunderLeap = (c, D, T, el) => leapTo(360, .5, () => { blast(P.x, P.y, 160 + T * 10, el, D(.6), { kb: 2, stun: .7, crack: 1 }); for (let i = 0; i < 3 + T; i++) later(i * .07, () => { const b = rand(0, TAU), x = P.x + Math.cos(b) * 120, y = P.y + Math.sin(b) * 80; bolt(x, y, el); hitCircle(x, y, 70, D(.4 / (3 + T)), { el, skill: 1, stun: .3, noHaz: 1 }); }); camPunch(.06); });
+  const throwHammer = (c, D, T, el) => { const a = aim(600); face(a); act('throw', .45); later(.2, () => { shoot({ ang: a, speed: 620, raw: D(.5), el, skill: 1, kind: 'fist', r: 30, pierce: true, range: 520, col: pal(el)[1] }); for (let i = 1; i <= 4; i++) later(i * .12, () => { const x = P.x + Math.cos(a) * i * 120, y = P.y + Math.sin(a) * i * 85; bolt(x, y, el); hitCircle(x, y, 70, D(.12), { el, skill: 1, stun: .3, noHaz: 1 }); }); }); };
+  const godHammer = (c, D, T, el) => leapTo(420, .7, () => { G.flash = .35; for (let w = 0; w < 5; w++) later(w * .13, () => { const r = 90 + w * 55; hitCircle(P.x, P.y, r, D(.12), { el, skill: 1, kb: 1.4, stun: .3, ult: 1 }); gRing(P.x, P.y, r * .5, r, .45, pal(el)[1], 10); for (let i = 0; i < 6; i++) { const b = i / 6 * TAU + w; spike(P.x + Math.cos(b) * r * .8, P.y + Math.sin(b) * r * .5, rand(60, 90), 20, Math.cos(b) * .4, '#8a7a68', 'rock', .8, 0); } bolt(P.x + rand(-r, r), P.y + rand(-r, r) * .6, el); shake(10); }); later(.7, () => blast(P.x, P.y, 260, el, D(.3), { kb: 2.6, stun: 1, crack: 1 })); });
+  const earthRing = (c, D, T, el) => { act('slam', .5); later(.25, () => { for (let k = 0; k < 3; k++) later(k * .12, () => { const r = 90 + k * 70; for (let i = 0; i < 10; i++) { const b = i / 10 * TAU + k; spike(P.x + Math.cos(b) * r, P.y + Math.sin(b) * r * .62, rand(60, 100), 22, Math.cos(b) * .3, '#8a7a68', 'rock', 1, 0); } hitCircle(P.x, P.y, r + 30, D(.3), { el, skill: 1, kb: 1.5, noHaz: 1 }); shake(6); }); }); };
+  const chainBolts = (c, D, T, el) => { act('nova', .5); const list = alive().filter(e => Math.hypot(e.x - P.x, e.y - P.y) < 520).slice(0, 8); for (let i = 0; i < 8; i++) later(.15 + i * .08, () => { const e = list[i % Math.max(1, list.length)]; const x = e ? e.x : P.x + rand(-200, 200), y = e ? e.y : P.y + rand(-140, 140); bolt(x, y, el); hitCircle(x, y, 80, D(.12), { el, skill: 1, stun: .5, noHaz: 1 }); fx3Impact(x, y, el, .9, 10); }); };
+  const tripleSlam = (c, D, T, el) => { for (let k = 0; k < 3; k++) later(k * .35, () => { const a = aim(300); face(a); act(k === 2 ? 'slam' : 'heavy', .32); lunge(a, 50, .1); later(.2, () => blast(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 45, 120 + k * 40, el, D(k === 2 ? .5 : .25), { crack: 1, kb: k === 2 ? 2.4 : 1 })); }); };
+  CLS_SK.hammer = { base: [[shockCone, 'physical', 'ทุบคลื่นศิลา', 'คลื่นศิลา', 'ทุบพื้นจนหินผุดเป็นแนวไปข้างหน้า กระแทกศัตรูกระเด็น', 'แนวยาวขึ้น'], [hammerSpin, 'lightning', 'ค้อนพายุหมุน', 'ค้อนหมุน', 'เหวี่ยงค้อนหมุนรอบตัว ดูดศัตรูเข้ามาทุบ', 'หมุนนานขึ้น + กว้างขึ้น'],
+      [thunderLeap, 'lightning', 'กระโดดทุบอัสนี', 'กระโดดทุบ', 'กระโดดทุบลงกลางศัตรู สายฟ้าฟาดรอบจุดตก', 'สายฟ้ามากขึ้น'], [throwHammer, 'lightning', 'ขว้างค้อนสายฟ้า', 'ขว้างค้อน', 'ขว้างค้อนทะลุแนว สายฟ้าฟาดตามทางที่ค้อนผ่าน', 'ดาเมจสูงขึ้น'],
+      [godHammer, 'lightning', 'ค้อนเทพทลายโลก', 'ทลายโลก', 'อัลติเมท: กระโดดทุบโลก แผ่นดินแยก 5 ระลอกพร้อมสายฟ้า', 'ระลอกใหญ่ขึ้น']],
+    rank: [[shockCone, 'physical', 'ทุบแผ่นดินแยก', '🪨', 'ทุบพื้นหินผุดเป็นแนว'], [hammerSpin, 'lightning', 'ค้อนสายฟ้าหมุน', '🌀', 'เหวี่ยงค้อนหมุนดูดศัตรู'], [thunderLeap, 'lightning', 'ค้อนอัสนีถล่ม', '⚡', 'กระโดดทุบพร้อมสายฟ้า'], [chainBolts, 'lightning', 'ค้อนเทพอัสนี', '🌩️', 'เรียกสายฟ้าฟาดศัตรูรอบตัว 8 ครั้ง'],
+      [earthRing, 'physical', 'วงหินผุดสามชั้น', '⛰️', 'หินผุดรอบตัว 3 วงซ้อน'], [tripleSlam, 'physical', 'ทุบสามจังหวะทลายฟ้า', '💥', 'ทุบต่อเนื่อง 3 จังหวะแรงขึ้นเรื่อยๆ'], [godHammer, 'lightning', 'พายุค้อนทลายสวรรค์', '🔨', 'กระโดดทุบโลกแผ่นดินแยก 5 ระลอก']] }; }
+
+// ---------------- 🔱 SPEAR (Lancer) ----------------
+{ const { face, act, lunge, blast, line, pillar, spin, rain, vortex, pal } = SK;
+  const pierce = (c, D, T, el) => { const a = aim(500); face(a); act('atk2', .3); const sx = P.x, sy = P.y, L = 200 + T * 30; lunge(a, L, .14); later(.16, () => { line(sx, sy, a, L + 140, 80, el, D(1), { melee: 1, kb: 1.6 }); shake(5); sfx('crit'); }); };
+  const sweep = (c, D, T, el) => spin(.8 + T * .1, 170 + T * 8, el, D(1), 5 + T);
+  const leapStake = (c, D, T, el) => leapTo(380, .5, () => { blast(P.x, P.y, 140 + T * 10, el, D(.6), { kb: 1.6, stun: .5 }); pillar(P.x, P.y, el, 70); for (let i = 0; i < 6; i++) { const b = i / 6 * TAU; later(.1, () => pillar(P.x + Math.cos(b) * 110, P.y + Math.sin(b) * 70, el, 40)); } later(.12, () => hitCircle(P.x, P.y, 190, D(.4), { el, skill: 1, kb: 1, noHaz: 1 })); });
+  const rapid = (c, D, T, el) => { const a = aim(320); face(a); const n = 6 + T; for (let i = 0; i < n; i++) later(i * .07, () => { act(i % 2 ? 'atk0' : 'atk1', .08); const b = a + rand(-.25, .25); line(P.x, P.y, b, 220, 50, el, D(1 / n), { melee: 1, kb: .2 }); }); };
+  const dragonRush = (c, D, T, el) => { const a = aim(600); face(a); act('heavy', .5); const sx = P.x, sy = P.y; lunge(a, 380, .25); later(.26, () => { line(sx, sy, a, 460, 130, el, D(.5), { kb: 2 }); for (let i = 1; i <= 6; i++) later(i * .06, () => { pillar(sx + Math.cos(a) * i * 70, sy + Math.sin(a) * i * 50, el, 50); }); later(.4, () => blast(P.x, P.y, 200, el, D(.5), { ult: 1, stun: .7 })); G.flash = .2; camPunch(.06); }); };
+  const spearRain = (c, D, T, el) => { act('nova', .5); const e = nearestEnemy(P.x, P.y, 600), x = e ? e.x : P.x + P.fx * 200, y = e ? e.y : P.y; for (let i = 0; i < 14; i++) later(i * .05, () => { const b = rand(0, TAU), d = Math.sqrt(Math.random()) * 220, X = x + Math.cos(b) * d, Y = y + Math.sin(b) * d * .6; later(.2, () => { spike(X, Y, 90, 10, rand(-.2, .2), pal(el)[1], 'rock', .7, 0); hitCircle(X, Y, 50, D(1 / 14), { el, skill: 1, stun: .2, noHaz: 1 }); fx3Impact(X, Y, el, .5, 10); }); }); };
+  const tornado = (c, D, T, el) => { const a = aim(600); face(a); act('heavy', .5); const dur = 2.2, x0 = P.x, y0 = P.y; const V = { x: x0, y: y0, r: 130, life: dur, maxLife: dur, spin: 1, theme: 'wind', blades: 4 }; G.vfx.vortex.push(V);
+    for (let k = 0; k < 14; k++) later(k * dur / 14, () => { V.x = x0 + Math.cos(a) * k * 36; V.y = y0 + Math.sin(a) * k * 26; for (const o of alive()) { const d = Math.hypot(o.x - V.x, o.y - V.y); if (d < 200 && !o.isBoss) { o.x += (V.x - o.x) * .15; o.y += (V.y - o.y) * .15; } } hitCircle(V.x, V.y, 130, D(1 / 14), { el, skill: 1, kb: .2, noHaz: 1 }); }); };
+  const tri = (c, D, T, el) => { const a = aim(500); act('heavy', .5); for (let k = 0; k < 3; k++) later(.15 + k * .1, () => { const b = a + (k - 1) * .5; face(b); line(P.x, P.y, b, 420, 80, el, D(.33), { kb: 1.4 }); }); };
+  CLS_SK.spear = { base: [[pierce, 'wind', 'พุ่งแทงทะลวงพายุ', 'แทงทะลวง', 'พุ่งตัวแทงหอกทะลุศัตรูทั้งแนว', 'พุ่งไกลขึ้น'], [sweep, 'wind', 'หอกหมุนกวาดพายุ', 'หอกหมุน', 'หมุนหอกกวาดรอบตัวเป็นพายุ', 'หมุนนานขึ้น + กว้างขึ้น'],
+      [leapStake, 'fire', 'กระโดดปักหอกเพลิง', 'ปักหอก', 'กระโดดปักหอกลงพื้น เสาเพลิงพุ่งขึ้นรอบจุดตก', 'วงกว้างขึ้น'], [rapid, 'fire', 'พันหอกแทงรัว', 'แทงรัว', 'แทงหอกรัวเร็วไปข้างหน้าหลายครั้ง', 'แทงมากขึ้น'],
+      [dragonRush, 'fire', 'มังกรเพลิงทะยาน', 'มังกรเพลิง', 'อัลติเมท: พุ่งทะยานทะลุศัตรู เสาเพลิงผุดตามแนว แล้วระเบิดปิดท้าย', 'ดาเมจสูงขึ้น']],
+    rank: [[pierce, 'wind', 'หอกทะลวงพายุ', '🌪️', 'พุ่งแทงทะลุแนว'], [sweep, 'fire', 'หอกหมุนเพลิง', '🔥', 'หมุนหอกกวาดรอบตัว'], [tri, 'fire', 'แทงสามทิศมังกร', '🐉', 'แทงหอกสามทิศพร้อมกัน'], [spearRain, 'wind', 'ฝนหอกพายุ', '🌧️', 'หอกพลังตกใส่พื้นที่'],
+      [rapid, 'wind', 'หอกพันเงา', '🌀', 'แทงรัวเร็วต่อเนื่อง'], [tornado, 'wind', 'พายุหอกทอร์นาโด', '🌪️', 'ปล่อยทอร์นาโดเคลื่อนไปข้างหน้าดูดศัตรู'], [dragonRush, 'fire', 'หอกเทพมังกรเพลิง', '🐲', 'พุ่งทะยานพร้อมเสาเพลิงตามแนว']] }; }
+
+// ---------------- 🥊 FIST (Brawler) ----------------
+{ const { face, act, lunge, blast, line, bolt, pillar, spin, pal } = SK;
+  const wave = (c, D, T, el) => { const a = aim(500); face(a); act('heavy', .35); later(.15, () => { shoot({ ang: a, speed: 700, raw: D(.7), el, skill: 1, kind: 'fist', r: 30 + T * 3, pierce: true, range: 480, col: pal(el)[1] }); hitArc(P.x, P.y, a, 120, 1.6, D(.3), { el, skill: 1, kb: 1.8, melee: 1 }); gRing(P.x + Math.cos(a) * 50, P.y + Math.sin(a) * 30, 10, 90, .3, pal(el)[1], 6); shake(5); }); };
+  const uppercut = (c, D, T, el) => { const a = aim(260); face(a); act('nova', .45); lunge(a, 60, .1); later(.15, () => { hitArc(P.x, P.y, a, 140, 2, D(1), { el, skill: 1, kb: .4, stun: .6, melee: 1 }); for (const o of alive()) if (Math.hypot(o.x - P.x, o.y - P.y) < 150 && !o.isBoss) o.vz = Math.max(o.vz || 0, 420); pillar(P.x + Math.cos(a) * 50, P.y + Math.sin(a) * 30, el, 60); camPunch(.04); }); };
+  const kickSpin = (c, D, T, el) => { act('kick2', .6); spin(.7 + T * .08, 140 + T * 6, el, D(1), 4 + T); };
+  const barrage = (c, D, T, el) => { const a = aim(260); face(a); const n = 8 + T * 2; for (let i = 0; i < n; i++) later(i * .045, () => { act(i % 2 ? 'atk0' : 'atk1', .06); hitArc(P.x, P.y, a, 130, 1.3, D(.8 / n), { el, skill: 1, kb: .1, melee: 1, noHaz: 1 }); fx3Impact(P.x + Math.cos(a + rand(-.4, .4)) * 80, P.y + Math.sin(a) * 50 + rand(-15, 15), el, .4, 50); });
+    later(n * .045 + .05, () => { act('heavy', .3); line(P.x, P.y, a, 260, 120, el, D(.2), { kb: 2.4 }); shake(8); }); };
+  const godFist = (c, D, T, el) => { const a = aim(500); face(a); lunge(a, 220, .15); P.invuln = Math.max(P.invuln, 1.6); later(.2, () => { barrage(c, k => D(k * .5), T, el); });
+    later(1.3, () => { act('heavy', .4); const x = P.x + Math.cos(a) * 90, y = P.y + Math.sin(a) * 60; blast(x, y, 230, el, D(.5), { kb: 3, stun: .8, ult: 1 }); for (let i = 0; i < 4; i++) bolt(x + rand(-60, 60), y + rand(-40, 40), el); G.flash = .35; camPunch(.08); }); };
+  const groundPound = (c, D, T, el) => { act('slam', .5); later(.25, () => { blast(P.x, P.y, 180, el, D(.6), { crack: 1, kb: 1.6 }); for (let i = 0; i < 6; i++) { const b = i / 6 * TAU; for (let j = 1; j <= 3; j++) later(j * .05, () => { const x = P.x + Math.cos(b) * j * 70, y = P.y + Math.sin(b) * j * 45; spike(x, y, 60, 18, 0, '#8a7a68', 'rock', .7, 0); hitCircle(x, y, 50, D(.02), { el, skill: 1, kb: .8, noHaz: 1 }); }); } }); };
+  const kneeDash = (c, D, T, el) => { const a = aim(500); face(a); act('kick1', .4); const sx = P.x, sy = P.y; lunge(a, 320, .2); later(.22, () => { line(sx, sy, a, 380, 110, el, D(.7), { kb: 2 }); bolt(P.x, P.y, el); blast(P.x, P.y, 140, el, D(.3), { small: 1 }); }); };
+  const meteorFist = (c, D, T, el) => leapTo(400, .6, () => { blast(P.x, P.y, 220, el, D(.8), { kb: 2.4, stun: .7, crack: 1 }); fx3Explosion(P.x, P.y, 'fire', 70); G.flash = .25; camPunch(.07); });
+  CLS_SK.fist = { base: [[wave, 'physical', 'หมัดคลื่นพลัง', 'คลื่นหมัด', 'ปล่อยหมัดคลื่นพลังพุ่งทะลุแนว', 'คลื่นใหญ่ขึ้น'], [uppercut, 'fire', 'อัปเปอร์คัตมังกรเพลิง', 'อัปเปอร์คัต', 'อัปเปอร์คัตงัดศัตรูลอย พร้อมเสาเพลิงพุ่งขึ้น', 'ดาเมจสูงขึ้น'],
+      [kickSpin, 'wind', 'เตะพายุหมุน', 'เตะหมุน', 'เตะหมุนตัวเป็นพายุรอบทิศ', 'หมุนนานขึ้น'], [barrage, 'lightning', 'หมัดพันลูกสายฟ้า', 'พันหมัด', 'ต่อยรัวพันหมัดแล้วปิดท้ายด้วยหมัดกระแทก', 'หมัดมากขึ้น'],
+      [godFist, 'lightning', 'หมัดเทพทลายฟ้า', 'หมัดเทพ', 'อัลติเมท: พุ่งต่อยรัวแล้วปิดท้ายด้วยหมัดเทพระเบิดสายฟ้า', 'ดาเมจสูงขึ้น']],
+    rank: [[wave, 'physical', 'หมัดคลื่นกระแทก', '👊', 'ปล่อยคลื่นหมัดทะลุแนว'], [kickSpin, 'lightning', 'เตะพายุสายฟ้าหมุน', '🌀', 'เตะหมุนรอบทิศ'], [kneeDash, 'lightning', 'พุ่งเข่าสายฟ้า', '⚡', 'พุ่งเข่าทะลุแนวพร้อมสายฟ้า'], [barrage, 'lightning', 'หมัดพันพายุ', '💨', 'ต่อยรัวพันหมัด'],
+      [groundPound, 'physical', 'หมัดปฐพีแยก', '🪨', 'ทุบพื้นหินผุดแตกออกรอบทิศ'], [meteorFist, 'fire', 'หมัดอุกกาบาต', '☄️', 'กระโดดต่อยลงพื้นระเบิดเพลิง'], [godFist, 'fire', 'หมัดทะลวงสวรรค์', '🔥', 'พุ่งต่อยรัวแล้วระเบิดหมัดเทพ']] }; }
+
+// ---------------- ✨ HEALER (Cleric) ----------------
+{ const { face, act, blast, line, pillar, rain, heal, pal } = SK;
+  const judge = (c, D, T, el) => { act('nova', .4); const e = nearestEnemy(P.x, P.y, 600), x = e ? e.x : P.x + P.fx * 200, y = e ? e.y : P.y; later(.2, () => { pillar(x, y, el, 80); blast(x, y, 110 + T * 8, el, D(1), { stun: .5 }); heal(.04 + T * .01); }); };
+  const orbs = (c, D, T, el) => { act('atk2', .4); const n = 4 + T; for (let i = 0; i < n; i++) later(i * .07, () => shoot({ ang: aim(700) + rand(-1.2, 1.2), speed: 460, raw: D(1 / n), el, skill: 1, kind: 'orb', r: 12, range: 800, col: pal(el)[1], homing: 1 })); };
+  const sanctuary = (c, D, T, el) => { act('nova', .5); const x = P.x, y = P.y, dur = 3 + T * .4; addFx({ type: 'aura', x, y, r: 180, col: '#fff2a8', dur }); P.superArmorT = Math.max(P.superArmorT || 0, 1.5); for (let k = 0; k < 6; k++) later(k * dur / 6, () => { heal(.025 + T * .005); hitCircle(x, y, 180, D(1 / 6), { el, skill: 1, kb: .3, noHaz: 1 }); gRing(x, y, 20, 180, .5, '#fff2a8', 5); }); };
+  const purify = (c, D, T, el) => { act('nova', .5); later(.2, () => { blast(P.x, P.y, 200 + T * 10, el, D(.8), { kb: 2, stun: .4 }); for (let i = 0; i < 8; i++) { const b = i / 8 * TAU; pillar(P.x + Math.cos(b) * 140, P.y + Math.sin(b) * 90, el, 36); } heal(.06); if (P.burnT) P.burnT = 0; if (P.slowT) P.slowT = 0; if (P.poisonT) P.poisonT = 0; }); };
+  const miracle = (c, D, T, el) => { act('nova', .8); G.flash = .3; heal(.35 + T * .03); P.invuln = Math.max(P.invuln, 2); const e = nearestEnemy(P.x, P.y, 700), x = e ? e.x : P.x, y = e ? e.y : P.y;
+    for (let i = 0; i < 12 + T * 2; i++) later(.2 + i * .08, () => { const b = rand(0, TAU), d = Math.sqrt(Math.random()) * 260, X = x + Math.cos(b) * d, Y = y + Math.sin(b) * d * .6; pillar(X, Y, el, 40); hitCircle(X, Y, 70, D(.05), { el, skill: 1, stun: .2, noHaz: 1 }); }); later(1.5, () => blast(x, y, 260, el, D(.3), { ult: 1, stun: .8 })); };
+  const pillars = (c, D, T, el) => { const a = aim(600); face(a); act('nova', .4); for (let i = 1; i <= 7; i++) later(i * .07, () => { const x = P.x + Math.cos(a) * i * 75, y = P.y + Math.sin(a) * i * 52; pillar(x, y, el, 50); hitCircle(x, y, 65, D(1 / 7), { el, skill: 1, stun: .2, noHaz: 1 }); }); };
+  const wings = (c, D, T, el) => { act('nova', .6); heal(.15); P.superArmorT = Math.max(P.superArmorT || 0, 4); S._wingT = G.time + 8; const _a = S.atk; S.atk = Math.round(S.atk * 1.2); later(8, () => recalc()); blast(P.x, P.y, 160, el, D(.6), { kb: 1.2 }); text(P.x, P.y - 160, 'ATK +20% · 8 วิ', '#ffe27a', 16); };
+  CLS_SK.healer = { base: [[judge, 'light', 'แสงพิพากษา', 'พิพากษา', 'เสาแสงลงฟาดศัตรูที่ใกล้ที่สุด และฟื้น HP เล็กน้อย', 'ดาเมจ + ฟื้นฟูเพิ่ม'], [orbs, 'light', 'ลูกแสงนำวิถี', 'ลูกแสง', 'ยิงลูกแสงไล่ตามศัตรูหลายลูก', 'ลูกแสงมากขึ้น'],
+      [sanctuary, 'light', 'ม่านศักดิ์สิทธิ์', 'ม่านแสง', 'สร้างเขตศักดิ์สิทธิ์ ฟื้น HP ต่อเนื่องและทำร้ายศัตรูในวง', 'นานขึ้น + ฟื้นมากขึ้น'], [purify, 'light', 'วงเวทชำระล้าง', 'ชำระล้าง', 'ระเบิดแสงรอบตัว ล้างสถานะผิดปกติและฟื้น HP', 'วงกว้างขึ้น'],
+      [miracle, 'light', 'ปาฏิหาริย์เทพธิดา', 'ปาฏิหาริย์', 'อัลติเมท: ฟื้น HP มหาศาล อมตะชั่วครู่ และฝนแสงพิพากษาถล่มพื้นที่', 'ฟื้นฟูมากขึ้น']],
+    rank: [[pillars, 'light', 'เสาแสงเรียงแถว', '✨', 'เสาแสงผุดเรียงแถวไปข้างหน้า'], [orbs, 'light', 'ลูกแสงนำวิถี', '🔆', 'ยิงลูกแสงไล่ตามศัตรู'], [wings, 'light', 'พรแห่งสวรรค์', '🕊️', 'ฟื้น HP + ATK +20% 8 วินาที'], [judge, 'light', 'ฝนแสงพิพากษา', '🌟', 'เสาแสงฟาดพร้อมฟื้นฟู'],
+      [sanctuary, 'light', 'วิหารแห่งแสง', '⛪', 'เขตศักดิ์สิทธิ์ฟื้นฟูต่อเนื่อง'], [purify, 'light', 'ปีกเทพธิดา', '👼', 'ระเบิดแสงชำระล้างรอบตัว'], [miracle, 'light', 'พิพากษาวันสิ้นโลก', '☀️', 'ฝนแสงถล่มพื้นที่และฟื้นฟูมหาศาล']] }; }
+
+// ---------- install ----------
+function installClassSkills() { if (installClassSkills.done) return; installClassSkills.done = 1;
+  const ROMAN = ['', ' II', ' III', ' IV', ' V'], TIER = ['ร่างแรก', 'ร่างที่ 2', 'ร่างที่ 3', 'ร่างที่ 4', 'ร่างสมบูรณ์'];
+  for (const cls in CLS_SK) { const C = CLS_SK[cls], X = XC(cls); if (!SKILLS[cls] || !X) continue;
+    C.base.forEach(([fn, el, name, short, desc, up], i) => {
+      SKILLS[cls][i] = c => { const e = el; return fn(c, k => S.atk * c.m * k * 1.5, c.t || 1, e); };
+      const sk = X.skills[i]; if (!sk) return; Object.assign(sk, { name, shortName: short, desc, element: el });
+      (sk.forms || []).forEach((f, j) => { f.name = name + ROMAN[j]; f.desc = j ? `${TIER[j]}: ${up}` : desc; }); });
+    R_DEF[cls] = C.rank.map(([fn, el, name, emo, desc], i) => { const kind = cls + '_r' + i; RKIND[kind] = c => fn(c, k => rdmg(c, k * 1.4), Math.min(5, Math.round(1 + c.pw * 1.4)), c.el); return [name, emo, el, kind, {}, desc]; });
+    RSK[cls] = R_DEF[cls].map((d, i) => { const r = R_ORDER[i], b = R_BASE[r]; return { id: 'r' + i, idx: i, rank: r, lv: R_LV[i], name: d[0], icon: d[1], el: d[2], kind: d[3], p: d[4], desc: d[5], m: b.m * 1.22, cd: b.cd * .85, cost: b.cost }; }); }
+}
+if (document.readyState === 'complete') installClassSkills(); else window.addEventListener('load', installClassSkills);
+
+// ================= BOSS MOVES v2: every boss has its own telegraphed move set, an enrage at 50% HP and a finisher at 22% =================
+// All hits are ordinary enemy zones / enemy shots created inside updateEnemies, so co-op guests receive them like any other attack.
+const BOSS = (() => {
+  const Q = [];                                                   // scheduled steps: { t, e, fn }
+  const ok = e => e && e.hp > 0 && !(e.dyingTimer > 0) && G.enemies.includes(e);
+  const act = e => ok(e) && !(e.stunTimer > 0) && !(e.breakBrokenTimer > 0) && !(e.freezeTimer > 0);   // a BREAK or stun cancels the rest of the move
+  const at = (e, t, fn) => Q.push({ t, e, fn });
+  const seq = (e, n, gap, fn, t0 = 0) => { for (let i = 0; i < n; i++) at(e, t0 + i * gap, () => fn(i)); };
+  const zone = (e, x, y, r, delay, m, fx) => G.zones.push({ owner: 'e', x, y, r, delay, t: 0, dmg: e.atk * m, fx: fx || 'eslam', col: e.accent });
+  const shot = (e, a, spd, m, o = {}) => G.eprojs.push({ x: o.x ?? e.x, y: o.y ?? e.y - e.R * .4, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 13, dmg: e.atk * m, life: o.life || 2.8, col: o.col || e.accent, hm: o.hm || 0 });
+  const anim = (e, d = .5) => { e.attackAnimMax = e.attackAnim = d; e.squashX = 1.22; e.squashY = .82; e.powerGlow = 1; };
+  const say = (e, s) => { text(e.x, e.y - e.R * 2.3 - 34, '⚠️ ' + s, '#ffd27a', 17); addFx({ type: 'ring', x: e.x, y: e.y, r: e.R * 2.6, col: e.accent, dur: .45 }); sfx('magic'); anim(e, .6); };
+  const aimP = e => Math.atan2(P.y - e.y, P.x - e.x);
+  const ring = (e, cx, cy, R, n, r, delay, m, a0 = 0, skip = -1, skipN = 0) => { for (let i = 0; i < n; i++) { if (skip >= 0 && ((i - skip + n) % n) < skipN) continue; const a = a0 + i / n * TAU; zone(e, cx + Math.cos(a) * R, cy + Math.sin(a) * R * .7, r, delay, m); } };
+  const ray = (e, a, d0, step, n, r, delay, m) => { for (let i = 0; i < n; i++) zone(e, e.x + Math.cos(a) * (d0 + i * step), e.y + Math.sin(a) * (d0 + i * step) * .8, r, delay + i * .04, m); };
+  const meteors = (e, n, R, t0, gap, m) => seq(e, n, gap, i => { const lead = i < 2, a = rand(0, TAU), d = lead ? rand(0, 30) : Math.sqrt(Math.random()) * R; zone(e, P.x + Math.cos(a) * d, P.y + Math.sin(a) * d * .7, 66, .85, m, 'emeteor'); }, t0);
+  const dash = (e, t0, dur = .55) => { at(e, t0, () => { const a = aimP(e); e._da = a; anim(e, .5); addFx({ type: 'thrust', x: e.x, y: e.y, ang: a, len: 430, w: e.R * 1.5, col: '#ff3b3b', dur: .42 }); text(e.x, e.y - e.R * 2.2, '❗', '#ff5a4a', 22); });
+    at(e, t0 + .42, () => { e.chargeDirX = Math.cos(e._da); e.chargeDirY = Math.sin(e._da); e.chargeTime = dur; shake(6); sfx('boom'); }); };
+  const blinkTo = (e, x, y) => { for (let k = 0; k < 5 && !canStand(x, y, e.R * .5); k++) { x = (x + e.x) / 2; y = (y + e.y) / 2; } if (!canStand(x, y, e.R * .5)) return;
+    addFx({ type: 'ring', x: e.x, y: e.y, r: e.R * 2, col: '#8b5cf6', dur: .35 }); for (let i = 0; i < 14; i++) G.parts.push({ x: e.x + rand(-30, 30), y: e.y - rand(0, e.R * 2), vx: rand(-40, 40), vy: -rand(20, 90), life: .6, max: .6, col: '#a78bfa', size: 4, glow: 1 });
+    e.x = x; e.y = y; addFx({ type: 'ring', x, y, r: e.R * 2.2, col: '#c4b5fd', dur: .4 }); sfx('swing'); };
+  const bolt = (x, y, col = '#bae6fd') => { G.vfx.bolts.push({ x1: x + rand(-40, 40), y1: y - 360, x2: x, y2: y, life: .3, maxLife: .3, color: col, width: 5.5, seed: Math.random() * 99 }); if (typeof addLight === 'function') addLight(x, y, 150, col, .3, 14); };
+  const breath = (e, a, kind, len = 360) => G.vfx.breaths.push({ x: e.x + Math.cos(a) * 24, y: e.y - e.R * .7, angle: a, length: len, spread: .34, life: .5, maxLife: .5, kind });
+
+  // each move returns [seconds until the boss is free again, seconds it stands still casting]
+  const KIT = {
+    // ---- BEHEMOTH: earth-shaking charger ----
+    behemoth: [
+      ['กระทืบธรณีสามชั้น', (e, enr) => { const n = enr ? 4 : 3; for (let k = 0; k < n; k++) ring(e, e.x, e.y, 120 + k * 116, 6 + k * 4, 48, .85 + k * .5, 1.15, k * .4); at(e, .85, () => shake(12)); return [1.3 + n * .5, 1.1]; }],
+      ['พุ่งชนไม่ยั้ง', (e, enr) => { const n = enr ? 4 : 3; for (let i = 0; i < n; i++) dash(e, .1 + i * 1.08); return [n * 1.08 + .3, .3]; }],
+      ['ถล่มหินผา', (e, enr) => { meteors(e, enr ? 10 : 6, 230, .2, .15, 1.2); return [2.4, .9]; }],
+      ['พิโรธเบเฮมอธ', e => { dash(e, .1, .6); at(e, 1.25, () => { anim(e, .7); for (let k = 0; k < 4; k++) ring(e, e.x, e.y, 120 + k * 116, 6 + k * 4, 48, .8 + k * .46, 1.2, k * .5); }); meteors(e, 8, 260, 2.3, .14, 1.2); return [4.3, .3]; }]],
+    // ---- LEVIATHAN: tides and whirlpools ----
+    leviathan: [
+      ['คลื่นยักษ์ถาโถม', (e, enr) => { const wave = t0 => at(e, t0, () => { const a = aimP(e), px = -Math.sin(a), py = Math.cos(a), lane = (Math.random() * 5 | 0) - 2; anim(e, .6); breath(e, a, 'hydro', 420);
+          for (let j = 0; j < 6; j++) for (let c = -2; c <= 2; c++) { if (c === lane) continue; const dd = 115 + j * 92; zone(e, e.x + Math.cos(a) * dd + px * c * 98, e.y + (Math.sin(a) * dd + py * c * 98) * .85, 52, .72 + j * .17, 1.1); } });
+        wave(.05); if (enr) wave(1.35); return [enr ? 3.4 : 2.2, enr ? 2 : 1]; }],
+      ['น้ำวนมรณะ', (e, enr) => { e.bs.pull = 2.3; if (G.vfx.vortex) G.vfx.vortex.push({ x: e.x, y: e.y, r: 210, life: 2.4, maxLife: 2.4, spin: -1, theme: 'water', blades: 0 });
+        seq(e, enr ? 22 : 16, 2.2 / (enr ? 22 : 16), i => shot(e, i * .62 + G.time * .2, 185, .85)); at(e, 2.3, () => { anim(e, .5); zone(e, e.x, e.y, 165, .55, 1.5); }); return [3.4, 2.9]; }],
+      ['น้ำพุทะลวงพื้น', (e, enr) => { seq(e, enr ? 9 : 6, .36, () => zone(e, P.x + rand(-14, 14), P.y + rand(-10, 10), 62, .62, 1.15), .15); return [(enr ? 9 : 6) * .36 + 1, .7]; }],
+      ['มหาอุทกภัย', e => { for (let k = 0; k < 4; k++) { const n = 10 + k * 4; ring(e, e.x, e.y, 135 + k * 100, n, 54, .85 + k * .4, 1.2, k * .3, Math.random() * n | 0, 2 + (k > 1 ? 1 : 0)); }
+        seq(e, 6, .4, () => zone(e, P.x, P.y, 60, .65, 1.15), 2.4); return [5, 1.4]; }]],
+    // ---- BONE DRAGON: breath sweeps and falling bone ----
+    bonedragon: [
+      ['ลมหายใจวิญญาณกวาดล้าง', (e, enr) => { const a0 = aimP(e), dir = Math.random() < .5 ? 1 : -1, sweep = (t0, sgn) => seq(e, 9, .11, i => { const a = a0 + sgn * (-.9 + i * .225); if (i % 2 === 0) breath(e, a, 'soulbone'); ray(e, a, 115, 82, 4, 46, .55, 1.1); }, t0);
+        sweep(.1, dir); if (enr) sweep(1.5, -dir); return [enr ? 3.3 : 2.1, enr ? 2.5 : 1.3]; }],
+      ['ฝนหอกกระดูก', (e, enr) => { meteors(e, enr ? 14 : 10, 250, .2, .1, 1.15); return [2.5, .8]; }],
+      ['กากบาทเพลิงนรก', (e, enr) => { const a0 = rand(0, TAU); for (let w = 0; w < (enr ? 3 : 2); w++) at(e, w * .78, () => { anim(e, .5); for (let k = 0; k < 4; k++) ray(e, a0 + w * Math.PI / 4 + k * Math.PI / 2, 105, 88, 5, 48, .8, 1.15); }); return [(enr ? 3 : 2) * .78 + 1.4, (enr ? 3 : 2) * .78 + .3]; }],
+      ['อเวจีมอดไหม้', e => { const a0 = rand(0, TAU); seq(e, 12, .17, i => { ray(e, a0 + i * .52, 105, 86, 5, 46, .7, 1.15); if (i % 3 === 0) breath(e, a0 + i * .52, 'soulbone'); }, .1); meteors(e, 7, 240, 2.3, .13, 1.2); return [4.4, 2.3]; }]],
+    // ---- REAPER: shadow steps and spirals ----
+    reaper: [
+      ['ก้าวเงาเคียวมรณะ', (e, enr) => { const n = enr ? 4 : 3; seq(e, n, .92, i => { const a = Math.atan2(P.fy, P.fx) + Math.PI + rand(-.9, .9); blinkTo(e, P.x + Math.cos(a) * 100, P.y + Math.sin(a) * 75); anim(e, .5); zone(e, e.x + (P.x - e.x) * .45, e.y + (P.y - e.y) * .45, 118, .5, 1.3); }, .15); return [n * .92 + .8, n * .92]; }],
+      ['วงเคียววิญญาณ', (e, enr) => { const arms = enr ? 3 : 2, a0 = rand(0, TAU); seq(e, 15, .1, i => { for (let k = 0; k < arms; k++) shot(e, a0 + k * TAU / arms + i * .31, 205, .85, { r: 12 }); }, .2); return [2.6, 1.8]; }],
+      ['ตราประทับมรณะ', (e, enr) => { const mark = t0 => at(e, t0, () => { const z = { owner: 'e', x: P.x, y: P.y, r: 108, delay: 1.45, t: 0, dmg: e.atk * 1.55, fx: 'eslam', col: e.accent }; G.zones.push(z); seq(e, 9, .11, () => { z.x = P.x; z.y = P.y; });
+          at(e, 1.47, () => { for (let k = 0; k < 8; k++) shot(e, k / 8 * TAU + .2, 225, .8, { x: z.x, y: z.y, r: 11, life: 1.6, col: '#bae6fd' }); }); });
+        mark(.1); if (enr) mark(1.3); return [enr ? 3.6 : 2.4, .6]; }],
+      ['ราตรีนิรันดร์', e => { seq(e, 3, .72, () => { const a = rand(0, TAU); blinkTo(e, P.x + Math.cos(a) * 105, P.y + Math.sin(a) * 78); anim(e, .45); zone(e, e.x + (P.x - e.x) * .45, e.y + (P.y - e.y) * .45, 118, .48, 1.3); }, .1);
+        const a0 = rand(0, TAU); seq(e, 16, .1, i => { for (let k = 0; k < 3; k++) shot(e, a0 + k * TAU / 3 + i * .29, 210, .85, { r: 12 }); }, 2.5); at(e, 3.2, () => zone(e, P.x, P.y, 110, 1.1, 1.5)); return [5, 4.1]; }]],
+    // ---- THUNDER LORD: chasing strikes, cages and storm orbs ----
+    thunderlord: [
+      ['อัสนีไล่ล่า', (e, enr) => { const n = enr ? 9 : 6; seq(e, n, .27, () => { const x = P.x + rand(-12, 12), y = P.y + rand(-8, 8); zone(e, x, y, 60, .6, 1.15); at(e, .6, () => bolt(x, y)); }, .15); return [n * .27 + 1.2, .8]; }],
+      ['กรงอัสนี', (e, enr) => { const cx = P.x, cy = P.y; ring(e, cx, cy, 178, 12, 50, .9, 1.2, rand(0, 1)); at(e, .9, () => { for (let i = 0; i < 4; i++) bolt(cx + Math.cos(i * 1.57) * 178, cy + Math.sin(i * 1.57) * 125); });
+        zone(e, cx, cy, 122, 1.6, 1.5); at(e, 1.6, () => bolt(cx, cy, '#fde047')); if (enr) { at(e, 1.7, () => ring(e, cx, cy, 300, 16, 50, .8, 1.2, rand(0, 1))); } return [enr ? 3 : 2.4, 1]; }],
+      ['ลูกแก้วพายุ', (e, enr) => { const n = enr ? 7 : 5, a0 = rand(0, TAU); seq(e, n, .16, i => shot(e, a0 + i / n * TAU, 125, 1, { r: 17, life: 4.4, hm: 1.5, col: '#7dd3fc' }), .2); return [2.6, 1.2]; }],
+      ['พิพากษาสายฟ้า', e => { const cx = P.x, cy = P.y; for (let w = 0; w < 2; w++) for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { if (((i + j + 20) % 2) !== w) continue; const x = cx + i * 128, y = cy + j * 96; zone(e, x, y, 60, 1.05 + w * .95, 1.25); if ((i + j * 3 + 40) % 4 === 0) at(e, 1.05 + w * .95, () => bolt(x, y, w ? '#fde047' : '#bae6fd')); }
+        seq(e, 5, .16, i => shot(e, i / 5 * TAU, 125, 1, { r: 17, life: 4, hm: 1.5, col: '#7dd3fc' }), 2.3); return [4.6, 2.1]; }]]
+  };
+  const enrage = e => { text(e.x, e.y - e.R * 2.6 - 40, '🔥 คลุ้มคลั่ง!', '#ff5a3a', 22); if (typeof bigMsg === 'function' && !MAP.def.tower) bigMsg('⚠️ ' + e.name, 'คลุ้มคลั่ง! ท่าโจมตีรุนแรงขึ้น'); G.flash = Math.max(G.flash || 0, .25); shake(14); sfx('boom'); anim(e, .9);
+    for (let k = 0; k < 3; k++) addFx({ type: 'ring', x: e.x, y: e.y, r: e.R * (3 + k * 1.6), col: '#ff4a2a', dur: .5 + k * .15 }); zone(e, e.x, e.y, 170, .75, 1.2); e.speed *= 1.12; };
+  return { Q, KIT, ok, act, say, enrage };
+})();
+// one decision per frame for a boss that is awake; returns true while it should stand still (casting)
+function bossBrain(e, dt, d, dx, dy) {
+  const B = e.bs || (e.bs = { cd: 1.6, last: -1, enr: 0, hold: 0, pull: 0, force: 0 }), hp = e.hp / e.maxHp;
+  if (B.pull > 0) { B.pull -= dt; if (!P.dead && d < 520 && d > e.R + 30) moveEnt(P, -dx / d * 92 * dt, -dy / d * 92 * dt, P_R); }
+  if (!B.enr && hp < .5) { B.enr = 1; BOSS.enrage(e); B.cd = 1.5; B.hold = 1; return true; }
+  if (B.enr === 1 && hp < .22) { B.enr = 2; B.force = 1; B.cd = Math.min(B.cd, .4); }
+  if (B.hold > 0) { B.hold -= dt; if (Math.abs(dx) > 4) e.facing = dx >= 0 ? 1 : -1; return true; }
+  B.cd -= dt; if (B.cd > 0) return false;
+  const kit = BOSS.KIT[e.type] || BOSS.KIT.behemoth; let k;
+  if (B.force) { k = kit.length - 1; B.force = 0; } else { const n = B.enr ? kit.length : kit.length - 1; do { k = Math.random() * n | 0; } while (n > 1 && k === B.last); }
+  B.last = k; BOSS.say(e, kit[k][0]); const r = kit[k][1](e, !!B.enr) || [2, .5];
+  B.cd = r[0] + (B.enr ? 1.3 : 2.1); B.hold = r[1]; return r[1] > 0;
+}
+{ const _ue = updateEnemies; updateEnemies = function (dt) {
+    const Q = BOSS.Q; for (let i = Q.length - 1; i >= 0; i--) { const q = Q[i]; q.t -= dt; if (q.t > 0) continue; Q.splice(i, 1); if (BOSS.act(q.e) && !P.dead) { try { q.fn(); } catch (err) { if (!BOSS.err) { BOSS.err = 1; console.warn('boss move', err); } } } }
+    if (Q.length > 600) Q.length = 0;
+    for (const p of G.eprojs) if (p.hm && !P.dead) { const sp = Math.hypot(p.vx, p.vy) || 1, a = Math.atan2(p.vy, p.vx), t = Math.atan2(P.y - p.y, P.x - p.x); let df = t - a; while (df > Math.PI) df -= TAU; while (df < -Math.PI) df += TAU; const na = a + Math.max(-p.hm * dt, Math.min(p.hm * dt, df)); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; }
+    return _ue.apply(this, arguments); }; }
+// ---------- boss presence: rune circle + element glow under the boss, burning red once enraged ----------
+function bossAura(g, e, T) {
+  const enr = e.bs && e.bs.enr, col = enr ? '#ff4a2a' : (e.accent || '#fbbf24'), R = e.R * 2.1, pulse = .5 + .5 * Math.sin(T * (enr ? 6 : 2.6));
+  g.save(); g.translate(e.x, e.y); g.scale(1, .5);
+  const gr = g.createRadialGradient(0, 0, R * .1, 0, 0, R * 1.25); gr.addColorStop(0, col + (enr ? '66' : '40')); gr.addColorStop(.7, col + '22'); gr.addColorStop(1, col + '00');
+  g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * 1.25, 0, TAU); g.fill();
+  g.strokeStyle = col; g.globalAlpha = .55 + .3 * pulse; g.lineWidth = 3; g.setLineDash([18, 10]); g.lineDashOffset = -T * 46; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
+  g.lineWidth = 1.6; g.setLineDash([4, 12]); g.lineDashOffset = T * 30; g.beginPath(); g.arc(0, 0, R * .78, 0, TAU); g.stroke(); g.setLineDash([]);
+  g.globalAlpha = .7; g.fillStyle = col; for (let i = 0; i < 6; i++) { const a = T * .7 + i / 6 * TAU, x = Math.cos(a) * R, y = Math.sin(a) * R; g.save(); g.translate(x, y); g.rotate(a + T); g.fillRect(-5, -5, 10, 10); g.restore(); }
+  if (enr) { g.globalAlpha = .35 + .3 * pulse; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, R * (1.1 + .08 * pulse), 0, TAU); g.stroke(); }
+  g.restore();
+  if (enr && Math.random() < .35) G.parts.push({ x: e.x + rand(-e.R * 1.6, e.R * 1.6), y: e.y + rand(-10, 14), vx: rand(-10, 10), vy: -rand(50, 120), life: .9, max: .9, col: Math.random() < .5 ? '#ff7a3a' : '#ffd27a', size: 3, glow: 1 });
+}
+{ const _dea = drawEnemyAnimated; drawEnemyAnimated = function (g, e, T) { if (e.isBoss && !(e.dyingTimer > 0) && e.encountered && (typeof OPT === 'undefined' || OPT.q > 0)) { try { bossAura(g, e, T); } catch (err) { } } return _dea.apply(this, arguments); }; }
+
+// ================= DESERT ART (Tripo, 2026-12-01): painted palms, ruins, sphinx, rocks, tents + sand / clay / sandstone / oasis ground =================
+// M3REG.desert_art = { img: 4×4 keyed prop atlas (256 px cells), meta: [{x,y,w,h,bx,by}], tex: 2×2 seamless 512 px textures (sand, clay, tiles, water) }
+const DA = { ready: false, loading: false, S: [] };
+// visible height in world px per prop: palm, twin palms, short palm, saguaro / column, arch, obelisk, sphinx / red rock, boulders, cactus group, tumbleweed / skull, pots, tent, pond
+const DA_H = [150, 144, 92, 124, 118, 130, 160, 122, 112, 80, 58, 50, 56, 58, 118, 70];
+function daSprite(im, m, i) {
+  const k = DA_H[i] / m.h, padR = Math.ceil(m.w * .25), c = document.createElement('canvas'); c.width = m.w + padR; c.height = m.h + 8; const g = c.getContext('2d');
+  // long warm cast shadow to the lower right (desert sun, upper left)
+  const rx = m.w * (i === 7 || i === 8 || i === 14 ? .5 : .4), cx = m.bx + m.w * .14, cy = m.by;
+  g.save(); g.translate(cx, cy); g.scale(1, .26); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, 'rgba(92,52,20,.42)'); gr.addColorStop(.6, 'rgba(92,52,20,.26)'); gr.addColorStop(1, 'rgba(92,52,20,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+  g.drawImage(im, m.x, m.y, m.w, m.h, 0, 0, m.w, m.h);
+  c._ox = m.bx * k; c._oy = m.by * k; c._dw = c.width * k; c._dh = c.height * k; c._sh = c; c._k = k; return c;
+}
+function daLoad() {
+  if (DA.ready || DA.loading) return; const R = m3Get('desert_art'); if (!R) { if ((DA.tries = (DA.tries || 0) + 1) < 200) setTimeout(daLoad, 500); return; } DA.loading = true; let left = 2;
+  const done = () => { if (--left) return; try { daInstall(); DA.ready = true; if (typeof MAP !== 'undefined' && MAP && MAP._daPend) { MAP._daPend = 0; daGround(MAP); } } catch (e) { console.warn('desertart', e); } };
+  const ld = (src, fn) => { const im = new Image(); im.onload = () => { try { fn(im); } catch (e) { console.warn('desertart', e); } done(); }; im.onerror = done; im.src = src; };
+  ld(R.img, im => { DA.S = R.meta.map((m, i) => daSprite(im, m, i)); });
+  ld(R.tex, im => { ['dsand', 'dclay', 'dtile', 'dwater'].forEach((k, i) => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(im, (i % 2) * 512, (i >> 1) * 512, 512, 512, 0, 0, 512, 512); MA.tex[k] = c; }); });
+}
+function daInstall() {
+  const S = DA.S; if (S.length < 16 || !S.every(Boolean)) return;
+  OBS.desert = S.slice(); SWAY.desert = [0, 1, 2]; GLOWOBS.desert = S.map((_, i) => i === 6 ? '#5ff0e0' : null);
+  MA.stump.desert = [S[10], S[11], S[12], S[13], S[10], S[11]];
+}
+// obstacle tiles pick their prop by area, so the map reads as rock outcrops, palm groves and ruin fields instead of a random mix;
+// landmark props (sphinx, arch, obelisk, tent) only stand on the front edge of a cluster and never close to another one
+function daAssign(M) {
+  const w = M.w, h = M.h, T = M.t, V = M.v, N = daNoise(hashStr(M.id) + 7), R = mulberry(hashStr(M.id) + 53), L = 16, marks = [];
+  const ROCK = [8, 9, 8, 9, 8, 3, 9, 8], PALM = [0, 2, 1, 9, 0, 2, 3, 1, 0, 10], RUIN = [4, 9, 4, 8, 4, 9, 3, 4];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (T[i] !== 1) continue;
+    const edge = Math.min(x, y, w - 1 - x, h - 1 - y), z = N(x / 7, y / 7) * .65 + N(x / 2.7 + 5, y / 2.7) * .35, front = y + 1 < h && T[i + w] !== 1;
+    let id; if (edge < 3 || z < .4) id = ROCK[R() * ROCK.length | 0]; else if (z < .62) id = PALM[R() * PALM.length | 0]; else id = RUIN[R() * RUIN.length | 0];
+    if (front && edge >= 3 && R() < (z >= .62 ? .3 : .06)) { const mk = [7, 5, 6, 14, 6, 5][R() * 6 | 0];
+      if (!marks.some(m => Math.abs(m[0] - x) < 5 && Math.abs(m[1] - y) < 4) && !marks.some(m => m[2] === mk && Math.abs(m[0] - x) < 18 && Math.abs(m[1] - y) < 14)) { id = mk; marks.push([x, y, mk]); } }
+    V[i] = id + L * (R() * Math.floor((255 - id) / L) | 0); }
+}
+// scattered walk-through decor on open sand (cactus clumps, tumbleweeds, skulls, pots)
+function daDecor(M) {
+  if (!M || !M.def || M.def.theme !== 'desert' || M.def.tower) return; try { daAssign(M); } catch (e) { console.warn('desert assign', e); }
+  const R = mulberry(hashStr(M.id) + 977), w = M.w, h = M.h, T = M.t, out = [], cap = Math.round(w * h / 150);
+  const keep = [M.def.start].concat((M.def.portals || []).map(p => [p.x, p.y])); if (M.def.boss) keep.push([M.def.boss.x, M.def.boss.y]);
+  for (let n = 0; n < cap * 6 && out.length < cap; n++) {
+    const x = 3 + (R() * (w - 6) | 0), y = 3 + (R() * (h - 6) | 0), i = y * w + x; if (T[i] !== 0 || (M.g && M.g[i])) continue;
+    if (keep.some(k => Math.abs(k[0] - x) < 4 && Math.abs(k[1] - y) < 4)) continue; if (out.some(o => Math.abs(o.tx - x) < 4 && Math.abs(o.ty - y) < 4)) continue;
+    out.push({ k: 'mstump', th: 'desert', tx: x, ty: y, x: x * TILE + 24 + (R() - .5) * 20, y: y * TILE + 30 + (R() - .5) * 14, i: R() * 16 | 0, f: R() < .5, sc: .8 + R() * .35, ph: R() * 6 }); }
+  if (out.length) M.decor = (M.decor || []).concat(out);
+}
+// ---------- ground: painted sand dunes, cracked-clay flats, sandstone paths, turquoise oases ----------
+function daNoise(seed) { const R = mulberry(seed), G2 = 32, v = new Float32Array(G2 * G2); for (let i = 0; i < v.length; i++) v[i] = R();
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, s = t => t * t * (3 - 2 * t), at = (a, b) => v[((b % G2 + G2) % G2) * G2 + ((a % G2 + G2) % G2)];
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1), u = s(fx), q = s(fy); return a + (b - a) * u + (c - a) * q + (a - b - c + d) * u * q; }; }
+function daGround(M) {
+  if (!M || !M.def || M.def.theme !== 'desert' || !M.ground) return; if (!DA.ready || !MA.tex.dsand) { M._daPend = 1; daLoad(); return; }
+  const c = M.ground, g = c.getContext('2d'), W = c.width, H = c.height, GS = M.gs || 1, w = M.w, T = M.t;
+  const isL = (x, y) => x >= 0 && y >= 0 && x < w && y < M.h && T[y * w + x] === 2;
+  const V = maVar(M, 1.3, 12);
+  const full = (tex, ox, oy, op, a) => { const p = g.createPattern(tex, 'repeat'); g.save(); g.setTransform(1, 0, 0, 1, -(ox || 0), -(oy || 0)); g.globalCompositeOperation = op || 'source-over'; g.globalAlpha = a == null ? 1 : a; g.fillStyle = p; g.fillRect(ox || 0, oy || 0, W, H); g.restore(); };
+  const vary = a => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'soft-light'; g.globalAlpha = a; g.drawImage(V, 0, 0, W, H); g.restore(); };
+  const sand = maTex('dsand', 430, GS), sand2 = maTexT('dsand', 620, GS, 'd', [['multiply', '#e6cfa8']]), clay = maTexT('dclay', 300, GS, 'c', [['source-over', '#e3ab63', .38]]);
+  const tile = maTex('dtile', 190, GS), water = maTex('dwater', 300, GS), wet = maTexT('dsand', 430, GS, 'w', [['multiply', '#a8835a']]);
+  full(sand); full(sand2, 151 * GS, 83 * GS, 'source-over', .4); vary(.65);
+  // cracked-clay flats in the low ground (soft noise blobs, kept off paths and away from water)
+  const N = daNoise(hashStr(M.id) + 41), cm = maMask(M, (x, y, i) => T[i] === 0 && !(M.g && M.g[i]) && N(x / 6.5, y / 6.5) * .7 + N(x / 2.3 + 9, y / 2.3) * .3 > .655, 1.05, .45);
+  if (cm._y1 >= 0) { maLayer(g, M, [{ m: cm }], (b, y0, h, W) => { maFill(b, clay, y0, h, W, 37 * GS, 11 * GS); }, 'source-over', .78);
+    maLayer(g, M, [{ m: cm }, { m: cm, op: 'destination-out', dy: -7 }], (b, y0, h, W) => { b.fillStyle = '#fff1d0'; b.fillRect(0, 0, W, h); }, 'soft-light', .5); }
+  // sandstone paved paths with a darker worn rim
+  if (M.g && M.g.some(v => v)) { const pm = maMask(M, (x, y, i) => M.g[i] && T[i] === 0, .86, .3), pr = maMask(M, (x, y, i) => M.g[i] && T[i] === 0, 1.12, .35);
+    maLayer(g, M, [{ m: pr }, { m: pm, op: 'destination-out' }], (b, y0, h, W) => { b.fillStyle = '#8a5a30'; b.fillRect(0, 0, W, h); }, 'multiply', .35);
+    maLayer(g, M, [{ m: pm }], (b, y0, h, W) => { maFill(b, tile, y0, h, W); }, 'source-over', .95); }
+  // oases: wet-sand bank → turquoise water with a bright shore line and deep centre
+  if (T.some(v => v === 2)) {
+    const bank = maMask(M, isL, 1.45, .3), lm = maMask(M, isL, .9, .25, 1), deep = maMask(M, (x, y) => { let n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) n += isL(x + dx, y + dy) ? 1 : 0; return n >= 20; }, .85, .3);
+    maLayer(g, M, [{ m: bank }, { m: lm, op: 'destination-out' }], (b, y0, h, W) => { maFill(b, wet, y0, h, W); }, 'source-over', .85);
+    maLayer(g, M, [{ m: lm }], (b, y0, h, W) => { maFill(b, water, y0, h, W); }, 'source-over', 1);
+    if (deep._y1 >= 0) maLayer(g, M, [{ m: deep }], (b, y0, h, W) => { b.fillStyle = '#1f6f8a'; b.fillRect(0, 0, W, h); }, 'multiply', .45);
+    maLayer(g, M, [{ m: lm }, { m: lm, op: 'destination-out', dy: 8 }], (b, y0, h, W) => { b.fillStyle = '#2a5a60'; b.fillRect(0, 0, W, h); }, 'multiply', .55);
+    maLayer(g, M, [{ m: lm }, { m: lm, op: 'destination-out', dy: -5 }], (b, y0, h, W) => { b.fillStyle = '#e8fff6'; b.fillRect(0, 0, W, h); }, 'screen', .6);
+  }
+  // warm late-afternoon grade
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .28; g.fillStyle = '#ffb35a'; g.fillRect(0, 0, W, H); g.restore();
+  if (MA.band) { MA.band.width = 0; MA.band = null; } V.width = V.height = 0;
+}
+{ const _pg = prerenderGround; prerenderGround = function (M) { _pg(M); try { daGround(M); } catch (e) { console.warn('desert ground', e); } };
+  const _bm = buildMap; buildMap = function () { const M = _bm.apply(this, arguments); try { daDecor(M); } catch (e) { console.warn('desert decor', e); } return M; };
+  daLoad(); }
 
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
