@@ -14322,7 +14322,7 @@ function fx3Impact(x, y, el = 'physical', p = 1, h = 40) {
       break;
     case 'wind':
       for (let i = 0; i < 14 * p + 4; i++) { const a = rand(0, TAU); fp({ x, y, z, orb: { cx: x, cy: y, r: rand(14, 30) * sp, dr: rand(60, 140) * sp, a, w: rand(9, 14) * (i % 2 ? 1 : -1) }, vz: rand(30, 140), tex: 'streak', stretch: 1, ramp: ['#ffffff', '#a7f3d0', '#34d399'], add: 1, size: rand(16, 28), life: rand(.3, .55) }); }
-      for (let i = 0; i < 4 * p + 2; i++) fp({ x: x + rand(-20, 20), y, z: 4, vx: rand(-120, 120), vy: rand(-40, 40), vz: rand(10, 50), tex: 'smoke', ramp: ground(), a: .4, size: rand(26, 44) * sp, grow: 1.5, life: rand(.6, 1), drag: 2 });
+      for (let i = 0; i < 4 * p + 2; i++) fp({ x: x + rand(-20, 20), y, z: 4, vx: rand(-120, 120), vy: rand(-40, 40), vz: rand(10, 50), tex: 'smoke', ramp: ['#f0fff8', '#a7f3d0', '#6ee7b7'], a: .2, size: rand(26, 44) * sp, grow: 1.5, life: rand(.6, 1), drag: 2 });
       for (let i = 0; i < 4 * p; i++) fp({ x, y, z, vx: rand(-200, 200), vy: rand(-80, 80), vz: rand(60, 220), tex: 'leaf', ramp: ['#86efac', '#4ade80', '#16a34a'], size: rand(8, 12), life: rand(.7, 1.2), grav: 200, drag: 1.5, vr: rand(-10, 10) });
       break;
     case 'water':
@@ -20929,6 +20929,21 @@ function cs12() {
     for (let j = 1; j < m.NJ; j++) { const a = J[names[j]] || {}, p = piv[j] || [0, 0, 0];
       let L = PM4.mul(PM4.R('z', a.z || 0), PM4.mul(PM4.R('y', a.y || 0), PM4.R('x', a.x || 0))); L = PM4.mul(PM4.T(p[0], p[1], p[2]), PM4.mul(L, PM4.T(-p[0], -p[1], -p[2]))); m.mats.set(PM4.mul(B, L), j * 16); }
   }; }
+
+// ---- v14: wind hits — painted spinning gusts and flying air blades instead of thin streaks over brown dust ----
+{ const WR = ['#c9f7e3', '#6ee7b7', '#22c08a', '#0f8a68']; let wT = 0, wN = 0;
+  const _imp = fx3Impact; fx3Impact = function (x, y, el = 'physical', p = 1, h = 40) { _imp.apply(this, arguments); if (el !== 'wind' || !FX3.tex.swirl) return;
+    const now = performance.now(); if (now - wT > 90) { wT = now; wN = 0; } if (++wN > 4) return;
+    const sp = Math.sqrt(Math.min(p, 2.2)), z = h * .8, lite = FX3.budget < 0 || wN > 2, dir = Math.random() < .5 ? 1 : -1;
+    fp({ x, y, z: 6, tex: 'swirl', ramp: WR, add: 1, a: .5, size: 82 * sp, grow: 1.4, life: .42, vr: 11 * dir });
+    if (!lite) { fp({ x, y, z: z + 6, tex: 'swirl', ramp: WR, add: 1, a: .3, size: 52 * sp, grow: 2, life: .34, vr: -14 * dir }); }
+    const n = lite ? 2 : Math.min(4, 2 + Math.round(p)), a0 = rand(0, TAU);
+    for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n + rand(-.25, .25), s = rand(190, 300) * sp;
+      fp({ x: x + Math.cos(a) * 14, y: y + Math.sin(a) * 8, z: z + rand(-8, 14), vx: Math.cos(a) * s, vy: Math.sin(a) * s * .55, tex: 'slashA', ramp: WR, add: 1, a: .6, size: rand(42, 60) * sp, grow: .7, life: rand(.24, .36), rot: a - Math.PI / 4, vr: 5 * dir, drag: 2.4 }); } };
+  const _ln = fx3Line; fx3Line = function (x, y, ang, len, el, w) { _ln.apply(this, arguments); if (el !== 'wind' || !FX3.tex.swirl) return; const c = Math.cos(ang), s = Math.sin(ang);
+    for (let d = 30, i = 0; d < len; d += 64, i++) { const px = x + c * d, py = y + s * d;
+      fp({ x: px, y: py, z: 26, vx: c * 220, vy: s * 120, tex: 'slashA', ramp: WR, add: 1, a: .55, size: rand(48, 64), grow: .5, life: rand(.22, .34), rot: ang - Math.PI / 4 + (i % 2 ? Math.PI : 0), drag: 2 });
+      if (i % 2 === 0) fp({ x: px, y: py, z: 8, tex: 'swirl', ramp: WR, add: 1, a: .35, size: 50, grow: 1.6, life: .3, vr: i % 4 ? 12 : -12 }); } }; }
 
 // ================= SANCTUM / TRIAL TOWER ART (Tripo, 2026-12-02): painted rune pillars, statues, braziers, crystals, arches + flagstone / rune tiles / lava / obsidian =================
 // M3REG.sanctum_art = { img: 4×4 keyed prop atlas (256 px cells), meta: [{x,y,w,h,bx,by}], tex: 2×2 seamless 512 px textures (flagstone, rune tiles, lava, obsidian) }
