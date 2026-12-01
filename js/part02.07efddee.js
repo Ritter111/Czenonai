@@ -17849,7 +17849,7 @@ function m3eRenderTile(m, e, T, st, ts, vx = 0, vy = 0) {
   const D = m.D, gl = M3E.gl, dt = st.acc; st.acc = 0;
   const fs = (e.turn ?? e.facing ?? 1) >= 0 ? 1 : -1, tY = e.yawT != null ? e.yawT : fs * (D.yaw ?? .85) + (D.yaw0 || 0);
   if (st.yaw == null) st.yaw = tY; { const dY = Math.atan2(Math.sin(tY - st.yaw), Math.cos(tY - st.yaw)); st.yaw += dY * Math.min(1, dt * (e.yawK || 9)); } // shortest way round
-  if (D.petMats) D.petMats(m, e, T, st, dt); else if (m.NJ > 1) m3eMatsSkinned(m, m3ePoseSkinned(m, e, st, dt), e, T); else m3eMatsRigid(m, e, T);
+  if (D.petMats) D.petMats(m, e, T, st, dt); else if (m.NJ > 1 && Object.keys(m.clips).length) m3eMatsSkinned(m, m3ePoseSkinned(m, e, st, dt), e, T); else m3eMatsRigid(m, e, T);
   const P = m.P, U = P.U;
   gl.viewport(vx, vy, ts, ts); gl.enable(gl.SCISSOR_TEST); gl.scissor(vx, vy, ts, ts); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
   gl.useProgram(P.pr); gl.bindVertexArray(m.vao); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW);
@@ -20916,6 +20916,19 @@ function cs12() {
   const bg = $('cs3bg'); if (bg) { bg.style.setProperty('--bg12', `url(${u})`); bg.classList.add('cs12bg'); }
 }
 // (called from inside buildSelect — see patch.py — so the 3D stage is never started when the art is there)
+
+// ---- v13: the rigid monsters get joints (tools/mon_rig.py): legs trot, heads bite, tails and tops sway, worm segments ripple ----
+{ const _rigid = m3eMatsRigid; m3eMatsRigid = function (m, e, T) {
+    _rigid(m, e, T); if (m.NJ < 2) return; const GM = m3Get(m.D.key) || {}, piv = GM.piv, names = GM.names; if (!piv) return;
+    const B = Array.from(m.mats.subarray(0, 16)), mv = Math.hypot(e.mvx || 0, e.mvy || 0) > 12, ph = e.walkPh || T * 8, t = T + (e.animT || 0), s = mv ? Math.sin(ph) : 0;
+    let k = 0, w = 0; if (e.attackAnim > 0) { const u = 1 - e.attackAnim / (e.attackAnimMax || 1); k = u < .22 ? u / .22 : 1 - sstep((u - .22) / .78); } else if (e.telegraphTimer > 0) w = sstep(1 - e.telegraphTimer / (e.telegraphMax || 1));
+    const J = { LegFL: { x: s * .55 - k * .7 + w * .25 }, LegBR: { x: s * .55 + k * .2 }, LegFR: { x: -s * .55 - k * .55 + w * .25 }, LegBL: { x: -s * .55 + k * .2 },
+      Head: { x: k * .4 - w * .3, y: mv || k ? 0 : Math.sin(t * .7) * .16, z: Math.sin(t * 1.3) * .04 }, Tail: { y: Math.sin(t * 3) * (mv ? .32 : .2), x: -k * .35 + w * .2 },
+      Mid: { z: Math.sin(t * 2.1) * .05 + s * .05, x: k * .12 - w * .1 }, Top: { z: Math.sin(t * 2.1 - .7) * .1 + s * .08, x: k * .42 - w * .32 },
+      Seg1: { x: Math.sin(ph * (mv ? 1 : .3) + t) * (mv ? .16 : .05) - k * .3 }, Seg2: { x: Math.sin(ph * (mv ? 1 : .3) + t - 1.3) * (mv ? .14 : .04) }, Seg3: { x: Math.sin(ph * (mv ? 1 : .3) + t - 2.6) * (mv ? .22 : .07), y: Math.sin(t * 2) * .12 } };
+    for (let j = 1; j < m.NJ; j++) { const a = J[names[j]] || {}, p = piv[j] || [0, 0, 0];
+      let L = PM4.mul(PM4.R('z', a.z || 0), PM4.mul(PM4.R('y', a.y || 0), PM4.R('x', a.x || 0))); L = PM4.mul(PM4.T(p[0], p[1], p[2]), PM4.mul(L, PM4.T(-p[0], -p[1], -p[2]))); m.mats.set(PM4.mul(B, L), j * 16); }
+  }; }
 
 // ================= SANCTUM / TRIAL TOWER ART (Tripo, 2026-12-02): painted rune pillars, statues, braziers, crystals, arches + flagstone / rune tiles / lava / obsidian =================
 // M3REG.sanctum_art = { img: 4×4 keyed prop atlas (256 px cells), meta: [{x,y,w,h,bx,by}], tex: 2×2 seamless 512 px textures (flagstone, rune tiles, lava, obsidian) }
