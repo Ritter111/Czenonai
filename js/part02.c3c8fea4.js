@@ -13114,6 +13114,7 @@ function updatePlayer(dt, mv) {
     if (k >= 1) { P.z = 0; P.leap = null; l.onLand(); impactFX(P.x, P.y, 'physical', 2.2, 6); addDecal(P.x, P.y, 110, 'crack', 6); camPunch(.04); } return; }
   if (P.spin) { const s = P.spin; s.t -= dt; s.acc += dt; s.a += dt * 18; if (s.acc >= s.tick) { s.acc -= s.tick; s.fn(); sfx('swing'); } if (s.t <= 0) P.spin = null; }
   let [mx, my] = mv; { const a = 1 - Math.exp(-dt * (Math.hypot(mx, my) > .1 ? 18 : 24)); P.smx = (P.smx || 0) + (mx - (P.smx || 0)) * a; P.smy = (P.smy || 0) + (my - (P.smy || 0)) * a; if (Math.hypot(mx, my) > .1 || Math.hypot(P.smx, P.smy) > .08) { mx = P.smx; my = P.smy; } } const ml = Math.hypot(mx, my); P.moving = ml > .1;
+  if (P.rootT > G.time) P.moving = false;
   if (P.moving && !(P.frozenT > 0)) { mx /= Math.max(1, ml); my /= Math.max(1, ml); const sp = effSpd() * (P.rig && P.rig.clip && !P.spin ? .6 : 1);
     moveEnt(P, mx * sp * dt, my * sp * dt, P_R); P.fx = mx / (ml || 1); P.fy = my / (ml || 1); if (Math.abs(mx) > .1) P.face = Math.sign(mx); P.walkT += dt; }
   bodyCollide();
@@ -16330,7 +16331,7 @@ function autoAI(dt) {
   if (S.cls === 'gunner' && d < 190 && !e.isBoss) { G.autoAtk = true; if (P.dashCd <= 0 && d < 140) doDodge(0, 0); const a = Math.atan2(-dy, -dx); return [Math.cos(a), Math.sin(a)]; }
   if (d < rng + e.R) {
     const xs = XC(S.cls).skills;
-    for (let i = 3; i >= 0; i--) { const si = slotInfo(i); if (si.cd <= 0 && S.sp >= si.cost * 1.3 && !(si.key === 'b2' && S.cls === 'greatsword') && !(si.key === 'b3' && S.cls === 'spear')) { useSkill(i); break; } }
+    for (let i = 3; i >= 0; i--) { const si = slotInfo(i); if (si.cd <= 0 && S.sp >= si.cost * 1.3 && !(si.key === 'b3' && S.cls === 'spear')) { useSkill(i); break; } }
     if (S.ultCharge >= 100 && S.skillCds[4] <= 0 && (e.isBoss || alive().filter(x => Math.hypot(x.x - P.x, x.y - P.y) < 300).length >= 3)) useSkill(4);
     G.autoAtk = true; return [0, 0];
   }
@@ -19467,6 +19468,215 @@ function mxComboAct(step, last) {
   return last ? 'atk2' : step % 2 ? 'atk1' : 'atk0';
 }
 
+// ================= SLAYER (GREATSWORD) SKILL SET: big two-handed slashes + lunges / leaps that drive the blade into the ground =================
+// plunge motions are built offline (tools/plunge.py); the part of the blade below the ground is clipped in the hero shader,
+// so a planted sword really looks stuck in the earth. Fissures crawl out from where the blade bit in.
+(function gsSkills() {
+  if (typeof SKILLS === 'undefined' || !SKILLS.greatsword || typeof RKIND === 'undefined') return;
+  const mxA = name => { try { const D = M3D_DEF[S.cls]; if (D && D.mx && D.acts && D.acts[name] && use3D(P.rig)) return D.acts[name]; } catch (e) { } return null; };
+  // mocap act at speed sp (1 = as captured) → delay to its impact frame; 2D fallback clip fb when the 3D hero is off
+  const act = (name, sp = 1, fb = 'heavy') => { const A = mxA(name); if (!A) return rigAct(fb); const d = (A[3] - A[1]) / sp, h = (A[2] - A[1]) / (A[3] - A[1]); rigAct(name, { d }); if (P.rig && P.rig.clip) P.rig.clip.hit = h; return h * d; };
+  const face = a => { P.fx = Math.cos(a); P.fy = Math.sin(a); if (Math.abs(P.fx) > .05) P.face = Math.sign(P.fx); };
+  const root = t => { P.rootT = Math.max(P.rootT || 0, G.time + t); };          // feet planted while the blade is in the ground
+  const tipAt = (a, d = 46) => [P.x + Math.cos(a) * d, P.y + Math.sin(a) * d * .62 + 4];
+  const dmg = (c, f) => S.atk * c.m * f;
+  // the blade bites into the ground: flash, debris, crack, a short surge of light up the blade
+  function plungeFX(x, y, el, p = 1) {
+    const c4 = elCol(el); fx3Impact(x, y, el, .7 * p, 6); fx3Ground(x, y, .6 * p);
+    const cd = addDecal(x, y, 40 + 24 * p, 'crack', 7); if (el !== 'physical') cd.col = c4[2];
+    gRing(x, y, 8, 90 * Math.sqrt(p), .4, c4[1], 8);
+    addLight(x, y, 150 * p, c4[1], .5, 20); G.hitStop = Math.max(G.hitStop, .05 + .02 * p); shake(6 + 4 * p); camPunch(.03 + .012 * p); sfx('boom');
+  }
+  // a crack that crawls along the ground from (x,y): rock shards, sparks / flames, enemies on it are thrown up
+  function fissure(x, y, a, len, el, raw, o = {}) {
+    const step = 42, n = Math.max(2, Math.round(len / step)), hit = new Set(), w = o.w || 66, c4 = elCol(el), ca = Math.cos(a), sa = Math.sin(a); let j = 0;
+    for (let i = 1; i <= n; i++) later((o.delay || 0) + i * (o.spd || .03), () => {
+      j = Math.max(-18, Math.min(18, j + rand(-9, 9))); const d = i * step, X = x + ca * d - sa * j, Y = y + (sa * d + ca * j) * .7;
+      const cd = addDecal(X, Y, 28 + rand(0, 12) + (o.big ? 16 : 0), i % 2 || el === 'physical' ? 'crack' : elDecal(el), 6 + rand(0, 2)); if (el !== 'physical') cd.col = c4[2];
+      if (i % 2 === 0 || o.big) spike(X, Y, rand(34, 60) * (o.big ? 1.35 : 1), rand(12, 18), rand(-.3, .3), '#8a7a68', 'rock', .7, 0);
+      if (i % 2 === 1) fx3Impact(X, Y, el, o.big ? .45 : .3, 4); if (i % 3 === 0) fx3Debris(X, Y, .4);
+      for (const e of alive()) if (!hit.has(e) && Math.hypot(e.x - X, e.y - Y) < w / 2 + e.R) { hit.add(e); hitEnemy(e, raw, { el, skill: 1, kb: o.kb ?? .9, stun: o.stun ?? .25, ox: X - ca * 30, oy: Y - sa * 30, pen: o.pen, shred: o.shred }); if (!e.isBoss) e.vz = Math.max(e.vz || 0, o.lift ?? 300); }
+      if (i % 3 === 1) shake(3); if (i === 1) sfx('boom');
+      if (i === n && o.end) o.end(X, Y);
+    });
+  }
+  // eruption where the sword went in: blast, ring of rock spikes, big crack
+  function erupt(x, y, r, el, raw, o = {}) {
+    const c4 = elCol(el);
+    hitCircle(x, y, r, raw, { el, skill: 1, kb: o.kb ?? 2, stun: o.stun ?? .45, pen: o.pen, noHaz: o.noHaz, ult: o.ult });
+    fx3Impact(x, y, el, .9, 10); // blasts burst out around the planted blade (the hero stays readable in the middle)
+    for (let i = 0; i < 4; i++) later(.04 + i * .035, () => { const b = i / 4 * TAU + rand(-.4, .4) + .4, X = x + Math.cos(b) * r * .6, Y = y + Math.sin(b) * r * .38; if (el === 'fire') fx3Explosion(X, Y, 'fire', Math.min(46, r * .2)); else fx3Impact(X, Y, el, .8, 10); });
+    fx3Ground(x, y, .7 + r / 220); gRing(x, y, 14, r * 1.25, .5, c4[1], 12);
+    const n = o.spikes ?? 8; for (let i = 0; i < n; i++) { const b = i / n * TAU + rand(-.2, .2), d = r * rand(.5, .85); spike(x + Math.cos(b) * d, y + Math.sin(b) * d * .6, rand(54, 92) * Math.sqrt(r / 140), rand(16, 24), Math.cos(b) * .5, '#8a7a68', 'rock', .95, i * .015); }
+    const cd = addDecal(x, y, r * .85, 'crack', 8); if (el !== 'physical') cd.col = c4[2];
+    addLight(x, y, r * 1.7, c4[1], .55, 30); G.hitStop = Math.max(G.hitStop, .08); shake(12 + r / 40); camPunch(.06); sfx('boom');
+  }
+  // forward lunge spread over t seconds (afterimages, short i-frames)
+  function lunge(a, L, t = .16) { const n = 8; P.invuln = Math.max(P.invuln, t + .15);
+    for (let i = 0; i < n; i++) later(i * t / n, () => { moveEnt(P, Math.cos(a) * L / n, Math.sin(a) * L / n * .8, P_R); if (P.rig && i % 2 === 0) P.rig.ghosts.push({ x: P.x, y: P.y, z: P.z, face: P.face, J: P.rig.J, life: .22 }); }); }
+  // leap at the nearest enemy (lands just in front of it so the blade comes down on it) and plunge
+  function leap(range, sp, onLand, nm = 'gleap') {
+    const e = nearestEnemy(P.x, P.y, range); let a = Math.atan2(P.fy, P.fx), dist = range * .45;
+    if (e) { a = Math.atan2(e.y - P.y, e.x - P.x); dist = Math.max(0, Math.hypot(e.x - P.x, e.y - P.y) - e.R - 34); }
+    face(a); const dl = Math.max(.32, act(nm, sp, 'leap')), sx = P.x, sy = P.y;
+    let tx = sx + Math.cos(a) * dist, ty = sy + Math.sin(a) * dist; for (let k = 0; k < 8 && !canStand(tx, ty, P_R); k++) { tx = sx + (tx - sx) * .8; ty = sy + (ty - sy) * .8; }
+    P.leap = { sx, sy, tx, ty, t: 0, dur: dl, onLand: () => onLand(a) }; P.iframe = 0; P.invuln = Math.max(P.invuln, dl + .2);
+    return a;
+  }
+  // lunge + overhead chop that ends with the blade driven into the ground in front
+  function chopPlunge(a, L, sp, onPlunge) { face(a); const dl = act('gchop', sp, 'atk2'); if (L > 0) lunge(a, L, Math.min(.18, dl * .55)); root(dl + .45); later(dl, () => { const [tx, ty] = tipAt(a); onPlunge(tx, ty); }); return dl; }
+
+  // ---------------- base skills ----------------
+  const GS = SKILLS.greatsword;
+  // s1 · sweeping crescent slash (tier 5: sweeps back the other way too)
+  GS[0] = c => { const el = 'fire', r = 150 + c.t * 6;
+    const one = k => { const a = aim(480); face(a); const dl = k ? act('gback', 1.3, 'atk2') : act('gsweep', 1.15, 'heavy');
+      later(dl, () => { hitArc(P.x, P.y, a, r, 2.9, dmg(c, k ? .45 : .6), { el, skill: 1, kb: 1.6, melee: 1 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: r * 1.05, arc: 2.9, col: c.col, dur: .32, big: 1, flip: k });
+        for (let i = 0; i < c.t; i++) { const b = a + (i - (c.t - 1) / 2) * .2; shoot({ ang: b, speed: 640, raw: dmg(c, .5), el, skill: 1, kind: 'crescent', r: 24 + c.t * 3, pierce: true, range: 520 + c.t * 30, col: '#f97316' }); }
+        for (let i = 0; i < 3; i++) { const b = a + (i - 1) * .6; fx3Impact(P.x + Math.cos(b) * r * .75, P.y + Math.sin(b) * r * .5, el, .45, 30); }
+        shake(6); camPunch(.03); sfx('swing'); if (!k && c.t >= 5) later(.06, () => one(1)); }); };
+    one(0); };
+  // s2 · lunge, chop and plant the blade: a burning fissure runs forward (tier 3: erupts at the end, tier 5: three fissures)
+  GS[1] = c => { const el = 'fire', a = c.ang;
+    chopPlunge(a, 70 + c.t * 10, 1.1, (tx, ty) => {
+      const n = hitArc(P.x, P.y, a, 135, 1.5, dmg(c, .7), { el, skill: 1, kb: 1.2, stun: .5, shred: 4.5, pen: c.t >= 4 ? (c.t >= 5 ? .4 : .3) : 0, melee: 1 });
+      addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: 135, arc: 1.3, col: '#dc2626', dur: .3, big: 1 }); plungeFX(tx, ty, el, 1.1);
+      const L = 230 + c.t * 40;
+      for (const o of c.t >= 5 ? [-.32, 0, .32] : [0]) fissure(tx, ty, a + o, o ? L * .8 : L, el, dmg(c, o ? .3 : .45), { delay: .04, shred: c.t >= 2 ? 4 : 0, pen: c.t >= 4 ? .3 : 0,
+        end: c.t >= 3 && !o ? (X, Y) => erupt(X, Y, 90 + c.t * 8, el, dmg(c, .35), { spikes: 6, noHaz: 1 }) : null });
+      if (c.t >= 4 && n) { const h = Math.round(S.maxHp * (c.t >= 5 ? .1 : .06)); S.hp = Math.min(S.maxHp, S.hp + h); text(P.x, P.y - 130, '+' + h, '#6dff8a', 18); } }); };
+  // s3 · dash through with two crossing cuts (X)
+  GS[2] = c => { const el = 'physical', L = 190 + c.t * 22; let a = c.ang;
+    const cut = k => { if (k) a = aim(420); face(a); const dl = act(k ? 'gdash2' : 'gdash', 1.5, k ? 'atk1' : 'atk0'), sx = P.x, sy = P.y;
+      lunge(a, k ? L * .45 : L, Math.min(.2, dl * .8)); if (c.t >= 4) P.superArmorT = Math.max(P.superArmorT || 0, .9);
+      later(dl, () => { const b = a + (k ? -.55 : .55);
+        hitLine(sx, sy, a, Math.hypot(P.x - sx, P.y - sy) + 70, 96, dmg(c, .35), { el, skill: 1, kb: .6, melee: 1, shred: c.t >= 4 ? 4 : 0 });
+        hitArc(P.x, P.y, a, 140, 2.3, dmg(c, .3), { el, skill: 1, kb: k ? 1.8 : .6, stun: .25, melee: 1 });
+        if (c.t >= 2 && k) for (const e of alive()) if (Math.hypot(e.x - P.x, e.y - P.y) < 150 + e.R && e.breakSusceptible && typeof XR !== 'undefined') try { XR.applyBreakDamage(e, 16, false, true); } catch (er) { }
+        addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: 140, arc: 2.3, col: k ? '#ffffff' : c.col, dur: .3, big: 1, flip: k });
+        if (c.t >= 3) { iaiLine(sx - Math.cos(b) * 40, sy - Math.sin(b) * 26, P.x + Math.cos(b) * 120, P.y + Math.sin(b) * 80, k ? '#ffffff' : '#fde68a', .25, 1.4);
+          later(.3, () => hitLine(sx, sy, a, Math.hypot(P.x - sx, P.y - sy) + 60, 80, dmg(c, .2), { el, skill: 1, kb: .3 })); }
+        fx3Impact(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 40, el, .6, 34); G.hitStop = Math.max(G.hitStop, .05); shake(6); camPunch(.03); sfx(k ? 'crit' : 'swing');
+        if (!k) later(.05, () => cut(1));
+        else { G.vfx.cross.push({ x: P.x + Math.cos(a) * 70, y: P.y - 50 + Math.sin(a) * 40, angle: a, size: 80 + c.t * 8, life: .4, maxLife: .4, color: '#fde68a', mode: 'cross' });
+          if (c.t >= 5) for (const o of [-.12, .12]) shoot({ ang: a + o, speed: 720, raw: dmg(c, .35), el, skill: 1, kind: 'crescent', r: 36, pierce: true, range: 560, col: '#fde68a' }); } }); };
+    cut(0); };
+  // s4 · leap onto the enemy and drive the blade straight down (tier 3+: fissures burst outwards)
+  GS[3] = c => { const el = 'fire';
+    leap(340 + c.t * 15, 1.2, a => { const [tx, ty] = tipAt(a, 40), r = 140 + c.t * 12; root(.5);
+      plungeFX(tx, ty, el, 1.4); erupt(tx, ty, r, el, dmg(c, 1), { spikes: 6 + c.t, stun: .5, kb: 2, noHaz: c.t < 4 });
+      if (c.t >= 3) { const k = c.t >= 5 ? 6 : 4; for (let i = 0; i < k; i++) fissure(tx, ty, a + i / k * TAU + .4, 170 + c.t * 20, el, dmg(c, .3), { delay: .05, lift: 260 }); }
+      if (c.t >= 4) G.vfx.burns.push({ x: tx, y: ty, r: 120, life: 4, maxLife: 4, tickCd: .5, dmgPerTick: S.atk * .3 });
+      if (c.t >= 5) later(.45, () => erupt(tx, ty, r * 1.2, el, dmg(c, .45), { spikes: 10, noHaz: 1 })); }); };
+  // s5 · ULT: three lunging cuts, then leap and plant the sword in the middle of them all
+  GS[4] = c => { const el = 'fire', cuts = ['gdash', 'gdash2', 'gdash3']; P.invuln = Math.max(P.invuln, 2.6);
+    const cut = i => { const a = aim(420); face(a); const dl = act(cuts[i], 1.9, i === 2 ? 'atk2' : i ? 'atk1' : 'atk0'); lunge(a, 70, Math.min(.14, dl * .7));
+      later(dl, () => { hitArc(P.x, P.y, a, 160, 2.6, dmg(c, .12), { el, skill: 1, kb: .4, stun: .3, melee: 1, pen: c.t >= 2 ? .25 : 0 });
+        addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a + (i - 1) * .35, r: 160, arc: 2.6, col: i % 2 ? '#fde68a' : c.col, dur: .26, big: 1, flip: i % 2 });
+        fx3Impact(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 45, el, .6, 34); shake(5); sfx('swing');
+        if (i < 2) later(.03, () => cut(i + 1)); else later(.1, finale); }); };
+    const finale = () => leap(400, 1.15, a => { const [tx, ty] = tipAt(a, 40), R = 210 + c.t * 14; root(.7); G.flash = .4;
+      plungeFX(tx, ty, el, 2); erupt(tx, ty, R, el, dmg(c, .5), { spikes: 12, stun: .8, kb: 2.6, ult: 1, pen: c.t >= 2 ? .3 : 0 });
+      const k = c.t >= 5 ? 8 : 6; for (let i = 0; i < k; i++) fissure(tx, ty, a + (i + .5) / k * TAU, 200 + c.t * 20, el, dmg(c, .12), { delay: .05, lift: 320 });
+      if (c.t >= 3) for (const o of c.t >= 5 ? [-.3, 0, .3] : [0]) fissure(tx, ty, a + o, 520, el, dmg(c, o ? .18 : .28), { delay: .12, w: 110, big: 1, spd: .022,
+        end: (X, Y) => { erupt(X, Y, 120, el, dmg(c, .2), { spikes: 6, noHaz: 1 }); if (c.t >= 4) G.vfx.burns.push({ x: X, y: Y, r: 140, life: 4, maxLife: 4, tickCd: .5, dmgPerTick: S.atk * .4 }); } });
+      if (c.t >= 4) for (let i = 1; i <= 3; i++) G.vfx.burns.push({ x: tx + Math.cos(a) * 130 * i, y: ty + Math.sin(a) * 90 * i, r: 90, life: 4, maxLife: 4, tickCd: .5, dmgPerTick: S.atk * .3 });
+      if (c.t >= 5) later(.55, () => { erupt(tx, ty, R * 1.25, el, dmg(c, .25), { spikes: 14, noHaz: 1 }); G.flash = .3; }); });
+    cut(0); };
+
+  // ---------------- rank skills (A / S / SS / SSS) ----------------
+  RKIND.gs_chop = c => { const a = c.ang;
+    chopPlunge(a, 80, 1.15, (tx, ty) => { const n = c.p.fis || 3;
+      hitArc(P.x, P.y, a, 135 * Math.sqrt(c.pw), 1.6, rdmg(c, .45), { el: c.el, skill: 1, kb: 1.4, stun: .45, melee: 1 }); plungeFX(tx, ty, c.el, 1.2 * c.pw);
+      for (let i = 0; i < n; i++) fissure(tx, ty, a + (i - (n - 1) / 2) * .34, 300 * Math.sqrt(c.pw), c.el, rdmg(c, .4), { delay: .04,
+        end: i === (n - 1) / 2 ? (X, Y) => erupt(X, Y, 95, c.el, rdmg(c, .25), { spikes: 6, noHaz: 1 }) : null }); }); };
+  RKIND.gs_spin = c => { const n = c.p.n || 5, r = 155 * Math.sqrt(c.pw), dl = act('gspin', 1.05, 'spin'), t0 = dl * .25, span = dl * .75 + .12;
+    for (let k = 0; k < n; k++) later(t0 + k * span / n, () => { hitCircle(P.x, P.y, r, rdmg(c, .8 / n), { el: c.el, skill: k === 0 ? 1 : 0, kb: .4, melee: 1, noHaz: 1 });
+      addFx({ type: 'xslash', x: P.x, y: P.y, ang: k * 1.3, r, arc: 2.6, col: c.col, dur: .26, flip: k % 2 }); for (let i = 0; i < 2; i++) { const b = rand(0, TAU); fx3Impact(P.x + Math.cos(b) * r * .7, P.y + Math.sin(b) * r * .4, c.el, .6, 30); } sfx('swing'); });
+    later(t0 + span + .04, () => { hitCircle(P.x, P.y, r * 1.25, rdmg(c, .35), { el: c.el, skill: 1, kb: 2.2, stun: .3 }); gRing(P.x, P.y, 20, r * 1.6, .5, elCol(c.el)[1], 10); fx3Ground(P.x, P.y, 1.2);
+      addFx({ type: 'bigslash', x: P.x, y: P.y, ang: c.ang, r: r * 1.2, arc: 3.4, col: c.col, dur: .35, big: 1 }); shake(9); camPunch(.04); sfx('boom'); }); };
+  RKIND.gs_dash = c => { const reps = c.p.reps || 2, L = 280 * Math.sqrt(c.pw);
+    const go = r => { const a = r ? aim(520) : c.ang; face(a); const dl = act(r % 2 ? 'gdash2' : 'gdash', 1.6, 'dash'), sx = P.x, sy = P.y; lunge(a, L, Math.min(.2, dl * .8));
+      later(dl, () => { const len = Math.hypot(P.x - sx, P.y - sy) + 80;
+        hitLine(sx, sy, a, len, 110 * Math.sqrt(c.pw), rdmg(c, .6 / reps), { el: c.el, skill: 1, kb: 1.2, melee: 1, noHaz: 1 });
+        addFx({ type: 'thrust', x: sx, y: sy, ang: a, len, w: 70, col: c.col, dur: .35 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: 150, arc: 2.4, col: c.col, dur: .3, big: 1, flip: r % 2 });
+        for (let i = 1; i <= 5; i++) later(i * .03, () => { const X = sx + Math.cos(a) * len * i / 6, Y = sy + Math.sin(a) * len * i / 6; addDecal(X, Y, 34, elDecal(c.el), 5).col = elCol(c.el)[2]; });
+        G.vfx.burns.push({ x: (sx + P.x) / 2, y: (sy + P.y) / 2, r: len * .4, life: 2.5, maxLife: 2.5, tickCd: .5, dmgPerTick: S.atk * .2 });
+        fx3Impact(P.x + Math.cos(a) * 50, P.y + Math.sin(a) * 34, c.el, .8, 30); G.hitStop = Math.max(G.hitStop, .06); camPunch(.04); shake(7); sfx('crit');
+        if (r + 1 < reps) later(.04, () => go(r + 1));
+        else later(.04, () => { const b = aim(400); chopPlunge(b, 60, 1.35, (tx, ty) => { plungeFX(tx, ty, c.el, 1.5); erupt(tx, ty, 120 * Math.sqrt(c.pw), c.el, rdmg(c, .3), { spikes: 8 });
+          fissure(tx, ty, b, 320 * Math.sqrt(c.pw), c.el, rdmg(c, .25), { delay: .04, w: 90, big: 1 }); }); }); }); };
+    go(0); };
+  RKIND.gs_leap = c => { const P4 = elCol(c.el);
+    leap(460, 1.05, a => { const [tx, ty] = tipAt(a, 40), R = 175 * Math.sqrt(c.pw); root(.6);
+      plungeFX(tx, ty, c.el, 1.8); erupt(tx, ty, R, c.el, rdmg(c, .7), { spikes: 12, stun: .7, kb: 2.6 });
+      for (let i = 0; i < 6; i++) fissure(tx, ty, a + i / 6 * TAU + .2, 230 * Math.sqrt(c.pw), c.el, rdmg(c, .22), { delay: .06, lift: 340 });
+      later(.38, () => { for (let i = 0; i < 6; i++) { const b = rand(0, TAU), d = rand(60, R); zoneAt(tx + Math.cos(b) * d, ty + Math.sin(b) * d * .6, 70, i * .06, rdmg(c, .1), { el: c.el, fx: 'boom' }); } }); });
+    // falling-star trail while airborne
+    FX3.emit.push({ t: 0, dur: .7, fn: () => { if (!P.leap) return; for (let k = 0; k < 2; k++) fp({ x: P.x + rand(-10, 10), y: P.y, z: (P.z || 0) + rand(30, 90), vz: 50, tex: c.el === 'fire' ? 'flame' : 'soft', ramp: [P4[0], P4[1], P4[2], P4[3]], add: 1, size: rand(26, 42), life: rand(.2, .35) }); } }); };
+  RKIND.gs_twin = c => { const r = 175 * Math.sqrt(c.pw);
+    const sl = k => { const a = aim(520); face(a); const dl = act(k ? 'gback' : 'gsweep', 1.3, k ? 'atk2' : 'heavy');
+      later(dl, () => { hitArc(P.x, P.y, a, r, 2.8, rdmg(c, .3), { el: c.el, skill: 1, kb: 1.8, melee: 1 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: r * 1.1, arc: 2.8, col: c.col, dur: .4, big: 1, flip: k });
+        shoot({ ang: a, speed: 700, raw: rdmg(c, .35), el: c.el, skill: 1, kind: 'crescent', r: 44 * Math.sqrt(c.pw), pierce: true, range: 640, col: elCol(c.el)[k ? 1 : 2] });
+        for (let i = 0; i < 3; i++) { const b = a + (i - 1) * .6; fx3Impact(P.x + Math.cos(b) * r * .8, P.y + Math.sin(b) * r * .5, c.el, .55, 20); } shake(9); camPunch(.04); sfx('swing');
+        if (!k) later(.05, () => sl(1)); }); };
+    sl(0); };
+  RKIND.gs_kneel = c => { const a = c.ang, P4 = elCol(c.el), R = 250 * Math.sqrt(c.pw / 2.1), X0 = P.x, Y0 = P.y; face(a); const dl = act('gkneel', 1.1, 'slam'); root(dl + .9);
+    FX3.emit.push({ t: 0, dur: dl, fn: () => { for (let i = 0; i < 3; i++) { const b = rand(0, TAU), r = rand(R * .6, R * 1.1); fp({ x: X0 + Math.cos(b) * r, y: Y0 + Math.sin(b) * r * .55, z: rand(10, 90), vx: -Math.cos(b) * r * 2.2, vy: -Math.sin(b) * r * 1.2, tex: 'streak', stretch: 1, ramp: [P4[0], P4[1], P4[2]], add: 1, size: 22, life: .42 }); } } });
+    later(dl, () => { const [tx, ty] = tipAt(a, 40); plungeFX(tx, ty, c.el, 2.2); G.flash = .3;
+      hitCircle(tx, ty, 150, rdmg(c, .3), { el: c.el, skill: 1, kb: 1.5, stun: .6, noHaz: 1 });
+      for (let i = 0; i < 8; i++) fissure(tx, ty, i / 8 * TAU + .2, R, c.el, rdmg(c, .2), { delay: .03, lift: 300, end: i % 2 ? null : (X, Y) => erupt(X, Y, 80, c.el, rdmg(c, .12), { spikes: 5, noHaz: 1 }) });
+      later(.55, () => { erupt(tx, ty, R * .9, c.el, rdmg(c, .4), { spikes: 16, stun: .8, kb: 2.8 }); G.flash = .35; }); }); };
+  RKIND.gs_final = c => { const cuts = ['gdash', 'gdash2', 'gdash3']; P.invuln = Math.max(P.invuln, 2.4); const sp = Math.sqrt(c.pw);
+    const cut = i => { const a = aim(480); face(a); const dl = act(cuts[i], 1.8, 'dash'), sx = P.x, sy = P.y; lunge(a, 110, Math.min(.16, dl * .7));
+      later(dl, () => { hitArc(P.x, P.y, a, 165 * sp, 2.6, rdmg(c, .1), { el: c.el, skill: 1, kb: .4, stun: .3, melee: 1 });
+        addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a + (i - 1) * .35, r: 165 * sp, arc: 2.6, col: i % 2 ? '#ffffff' : c.col, dur: .26, big: 1, flip: i % 2 });
+        const b = a + (i % 2 ? -.6 : .6); iaiLine(sx - Math.cos(b) * 40, sy - Math.sin(b) * 26, P.x + Math.cos(b) * 140, P.y + Math.sin(b) * 90, '#fde68a', .2, 1.2);
+        fx3Impact(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 45, c.el, .6, 34); shake(5); sfx('swing');
+        if (i < 2) later(.03, () => cut(i + 1)); else later(.1, fin); }); };
+    const fin = () => leap(420, 1.15, a => { const [tx, ty] = tipAt(a, 40); root(.7); plungeFX(tx, ty, c.el, 2.2); G.flash = .4;
+      for (let w = 0; w < 5; w++) later(w * .14, () => { const r = (90 + w * 60) * sp; hitCircle(tx, ty, r, rdmg(c, .1), { el: c.el, skill: 1, kb: 1.3, stun: .3 }); fx3Ground(tx + rand(-20, 20), ty + rand(-10, 10), .8 + w * .3);
+        gRing(tx, ty, r * .5, r, .45, '#ffffff', 10); addDecal(tx + rand(-r, r) * .4, ty + rand(-r, r) * .25, 50 + w * 18, 'crack', 7);
+        for (let i = 0; i < 6; i++) { const b = i / 6 * TAU + w; spike(tx + Math.cos(b) * r * .8, ty + Math.sin(b) * r * .5, rand(50, 80), rand(16, 22), Math.cos(b) * .4, '#8a7a68', 'rock', .8, 0); } shake(10); camPunch(.03); sfx('boom'); });
+      fissure(tx, ty, a, 640, c.el, rdmg(c, .3), { delay: .1, w: 130, big: 1, spd: .02, lift: 380, end: (X, Y) => erupt(X, Y, 130, c.el, rdmg(c, .2), { spikes: 10 }) });
+      for (const o of [-.5, .5]) fissure(tx, ty, a + o, 420, c.el, rdmg(c, .15), { delay: .16, w: 90 }); });
+    cut(0); };
+
+  R_DEF.greatsword = [
+    ['ดาบอัคคีผ่าปฐพี', '🌋', 'fire', 'gs_chop', { fis: 3 }, 'พุ่งฟันผ่าลงแล้วปักดาบลงพื้น รอยแยกเพลิง 3 แนวแตกพุ่งไปข้างหน้า ปลายรอยแยกระเบิดลาวา'],
+    ['พายุดาบวงเพลิง', '🔥', 'fire', 'gs_spin', { n: 5 }, 'หมุนตัวฟันดาบใหญ่รอบทิศ 5 จังหวะ ปิดท้ายด้วยแรงฟันกวาดกระแทกรอบตัว'],
+    ['ฟันมังกรเพลิงทะลวง', '🐉', 'fire', 'gs_dash', { reps: 2 }, 'พุ่งทะยานฟัน 2 ครั้งทิ้งรอยเพลิงตามแนว แล้วพุ่งฟันปักดาบลงพื้นระเบิดรอยแยก'],
+    ['อุกกาบาตดิ่งพสุธา', '☄️', 'fire', 'gs_leap', {}, 'กระโจนสูงแล้วดิ่งปักดาบลงพื้นดั่งอุกกาบาต ระเบิดหลุมเพลิง + รอยแยก 8 ทิศ'],
+    ['คลื่นดาบจันทราเพลิง', '🌙', 'fire', 'gs_twin', {}, 'ฟันกวาดไป-กลับ 2 จังหวะ ปล่อยคลื่นจันทร์เสี้ยวเพลิงยักษ์ทะลุทั้งแนว'],
+    ['ราชันย์ดาบเพลิงปักธรณี', '👑', 'fire', 'gs_kneel', {}, 'คุกเข่าปักดาบลงพื้น รอยแยกเพลิง 10 ทิศแผ่ออกรอบตัว แล้วระเบิดลาวาเป็นทะเลเพลิง'],
+    ['ผ่าฟ้าแยกปฐพี', '⚔️', 'physical', 'gs_final', {}, 'พุ่งฟันต่อเนื่อง 3 ครั้ง แล้วกระโดดผ่าปักดาบลงพื้น แผ่นดินแยก 5 ระลอก + รอยแยกผ่าทั้งแนวหน้า']];
+  RSK.greatsword = R_DEF.greatsword.map((d, i) => { const r = R_ORDER[i], b = R_BASE[r]; return { id: 'r' + i, idx: i, rank: r, lv: R_LV[i], name: d[0], icon: d[1], el: d[2], kind: d[3], p: d[4], desc: d[5], m: b.m, cd: b.cd, cost: b.cost }; });
+
+  // names / descriptions shown in the skill book
+  try { const X = XD.CLASSES.slayer;
+    X.desc = 'นักดาบใหญ่พลังฟาดฟันหนักหน่วง คอมโบ 3 จังหวะ ฟันกวาดวงกว้าง พุ่งฟันกากบาท และพุ่ง/กระโจนเอาดาบปักลงพื้นจนแผ่นดินแยก';
+    X.pros = ['พลังชีวิตสูงสุด +20% และลดความเสียหายที่ได้รับลง 15%', 'ฟันกวาดวงกว้าง แรงปะทะสูง ปักดาบลงพื้นเกิดรอยแยกทำร้ายศัตรูทั้งแนว'];
+    const T = [
+      [{ name: 'ฟันกวาดจันทร์เพลิง', shortName: 'กวาดจันทร์เพลิง', desc: 'ตวัดดาบใหญ่ฟันกวาดครึ่งวงกว้าง ปล่อยคลื่นจันทร์เสี้ยวเพลิงพุ่งไปข้างหน้า' },
+        [['ฟันกวาดจันทร์เพลิง', 'ฟันกวาดแนวกว้าง + คลื่นจันทร์เสี้ยวเพลิง 1 สาย'], ['จันทร์เพลิงคู่', 'ฟันกวาดเร็วขึ้น + คลื่นจันทร์เสี้ยว 2 สาย'], ['จันทร์เพลิงสามสาย', 'รัศมีฟันกว้างขึ้น + คลื่นจันทร์เสี้ยว 3 ทิศ'],
+         ['จันทร์อัคคีสี่สาย', 'คลื่นจันทร์เสี้ยว 4 สาย ใหญ่และพุ่งไกลขึ้น'], ['จันทร์เพลิงกวาดสองทาง', 'ฟันกวาดไป-กลับ 2 จังหวะ + คลื่นจันทร์เสี้ยว 5 สาย']]],
+      [{ name: 'พุ่งฟันปักธรณี', shortName: 'ฟันปักธรณี', desc: 'พุ่งเข้าฟันผ่าลงแนวดิ่งแล้วปักดาบลงพื้น เกิดรอยแยกเพลิงคืบไปข้างหน้า ศัตรูบนรอยแยกถูกกระแทกลอย' },
+        [['พุ่งฟันปักธรณี', 'พุ่งฟันผ่าปักดาบลงพื้น + รอยแยกเพลิงพุ่งไปข้างหน้า'], ['คมดาบผ่าศิลา', 'พุ่งไกลขึ้น + รอยแยกยาวขึ้น + ลดเกราะศัตรู'], ['ดาบโลหิตผ่าปฐพี', 'ปลายรอยแยกระเบิดลาวาปะทุ'],
+         ['โลหิตคลั่งปักธรณี', 'เจาะเกราะ 30% + ฟื้นเลือด 6% เมื่อฟันโดน'], ['ประหารผ่าสามแนว', 'รอยแยก 3 แนวรูปพัด + เจาะเกราะ 40% + ฟื้นเลือด 10%']]],
+      [{ name: 'พุ่งฟันกากบาท', shortName: 'ฟันกากบาท', element: 'physical', desc: 'พุ่งทะยานทะลุศัตรูพร้อมฟันไขว้ 2 จังหวะเป็นรูปกากบาท อมตะชั่วขณะระหว่างพุ่ง' },
+        [['พุ่งฟันกากบาท', 'พุ่งฟันไขว้ 2 จังหวะรูปกากบาท'], ['ทะยานฟันสะบั้น', 'พุ่งไกลขึ้น + ทำลายเกจ Break ศัตรู'], ['กากบาทเหล็กกล้า', 'แนวพุ่งทิ้งรอยคมดาบที่แยกขาดตามหลัง'],
+         ['กากบาทผ่าเกราะ', 'ลดเกราะศัตรู + เกราะกันชะงักระหว่างท่า'], ['กากบาทพิฆาตคลื่นคู่', 'ปิดท้ายด้วยคลื่นดาบคู่พุ่งทะลุทั้งแนว']]],
+      [{ name: 'กระโจนดิ่งปักพสุธา', shortName: 'กระโจนปักพื้น', desc: 'กระโจนเข้าหาศัตรูแล้วดิ่งปักดาบลงพื้น เกิดแรงระเบิดและหนามหินผุดรอบจุดปักดาบ' },
+        [['กระโจนดิ่งปักพสุธา', 'กระโจนข้ามการโจมตีแล้วปักดาบลงพื้น ระเบิดรอบจุดตก'], ['กระโจนเพลิงสะเทือน', 'กระโจนไกลขึ้น + วงระเบิดกว้างขึ้น'], ['ดาบอุกกาบาตปักธรณี', 'รอยแยกเพลิงแตกออก 4 ทิศจากจุดปักดาบ'],
+         ['อัคคีถล่มปฐพี', 'จุดปักดาบกลายเป็นบ่อเพลิงเผาผลาญ'], ['ผ่าพสุธาอัคคี', 'รอยแยก 6 ทิศ + ระเบิดลาวาซ้ำระลอกสอง']]],
+      [{ name: 'พิโรธดาบปักพิภพ', shortName: 'ปักพิภพ', desc: 'สกิลอัลติเมท: พุ่งฟันต่อเนื่อง 3 จังหวะ แล้วกระโดดปักดาบลงกลางศัตรู รอยแยกเพลิงแตกออกรอบทิศ' },
+        [['พิโรธดาบปักพิภพ', 'ฟันพุ่ง 3 จังหวะ + กระโดดปักดาบ รอยแยกเพลิงรอบทิศ'], ['เพลิงโลหิตปักพิภพ', 'วงระเบิดกว้างขึ้น + เจาะเกราะเป้าหมาย'], ['ดาบเพลิงทลายพิภพ', 'ปักดาบแล้วรอยแยกเพลิงยักษ์พุ่งผ่าทั้งแนวหน้า'],
+         ['สุริยันปักพิภพ', 'รอยแยกทิ้งบ่อเพลิงเผาผลาญทั้งแนว'], ['มหาพิโรธผ่าสวรรค์', 'รอยแยกยักษ์ 3 แนวรูปพัด + ระเบิดซ้ำระลอกสอง']]]];
+    T.forEach(([s, f], i) => { const sk = X.skills[i]; Object.assign(sk, s); f.forEach(([name, desc], j) => { if (sk.forms[j]) Object.assign(sk.forms[j], { name, desc }); }); });
+    X.skills[2].cd = 5.0; X.skills[2].accent = '#fbbf24'; [2.4, 2.75, 3.15, 3.6, 4.1].forEach((m, j) => { X.skills[2].forms[j].dmgMult = m; });
+  } catch (e) { }
+})();
+
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
 // D.two (both arms hold the stance). The stance is the class's guard frame (D.stance or D.idle).
@@ -20020,7 +20230,7 @@ Object.assign(M3D_DEF, {
     spin: ['Spell_Cast3', .7, .5], roll: ['Spell_Cast3', 1.2], raise: ['Victory_Cheer', 3.5] })
 });
 // ================= MIXAMO MOTION SETS (retargeted offline by tools/mx_retarget.py; idle loops; hit reactions; real dodge roll; combo pieces) =================
-(function () { const MX = {"greatsword":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["gs_idle",0],"acts":{"atk0":["gs_attack",0.1,0.47,0.8],"atk1":["gs_slash",0.2,0.57,0.9],"atk2":["gs_slash4",0.3,0.73,1.0],"heavy":["gs_slash3",0.35,0.8,1.0],"slam":["gs_jump",0.55,1.03,1.4],"leap":["gs_jump",0.2,1.03,1.4],"nova":["gs_slash",0.2,0.57,0.95],"hurt":["mx_react",0,0.12,0.5],"c0":["gs_combo",0.2,0.73,1.05],"c1":["gs_combo",1.05,1.67,1.95],"c2":["gs_combo",1.95,2.57,3.1]},"spin":["gs_attack",0.47,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["gs_cast",1.0]},"hammer":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["gs_idle",0],"acts":{"atk0":["gs_slash4",0.3,0.73,1.0],"atk1":["gs_attack",0.1,0.47,0.8,1],"atk2":["gs_slash3",0.35,0.85,1.0],"heavy":["gs_jump",0.5,1.03,1.4],"slam":["gs_jump",0.55,1.03,1.4],"leap":["gs_jump",0.2,1.03,1.4],"nova":["gs_slash",0.2,0.57,0.95],"hurt":["mx_react",0,0.12,0.5],"c0":["gs_combo",0.2,0.73,1.05],"c1":["gs_combo",1.05,1.67,1.95],"c2":["gs_combo",1.95,2.57,3.1]},"spin":["gs_attack",0.47,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["gs_cast",1.0]},"spear":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["gs_idle",0],"acts":{"atk0":["sp_stab",0.5,0.9,1.15],"atk1":["gs_slash",0.2,0.57,0.9],"atk2":["sp_stab",1.2,1.43,1.7],"heavy":["gs_slash3",0.35,0.8,1.0],"slam":["gs_jump",0.55,1.03,1.4],"leap":["gs_jump",0.2,1.03,1.4],"nova":["gs_attack",0.1,0.47,0.8,1],"hurt":["mx_react",0,0.12,0.5],"c0":["sp_stab",0.45,0.9,1.15],"c1":["sp_stab",1.15,1.43,1.7],"c2":["gs_attack",0.25,0.47,0.8],"c3":["gs_slash3",0.35,0.8,1.2]},"spin":["gs_attack",0.47,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["gs_cast",1.0]},"fist":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["fi_idle",0],"acts":{"atk0":["fi_cross",0.62,1.0,1.3],"atk1":["fi_hook",0.6,0.97,1.3],"atk2":["fi_upper",0.2,0.53,0.85],"heavy":["fi_mma",0.25,0.5,0.8],"slam":["fi_knee",0.33,0.57,0.9],"leap":["fi_knee",0.15,0.57,1.0],"nova":["fi_round",0.5,0.87,1.25],"hurt":["mx_react",0,0.12,0.5],"c0":["fi_quad",0.3,0.43,0.55],"c1":["fi_quad",0.55,0.63,0.78],"c2":["fi_quad",0.78,0.87,1.0],"c3":["fi_hook",0.65,0.97,1.25],"c4":["fi_upper",0.25,0.53,0.85]},"spin":["fi_round",0.87,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["fi_upper",0.53]},"mage":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["mg_idle",0],"acts":{"atk0":["mg_1h1",0.5,0.8,1.2],"atk1":["mg_1h2",0.25,0.5,0.9],"atk2":["mg_1h3",0.5,0.8,1.2],"heavy":["mg_2h1",0.7,1.13,1.6],"slam":["mg_area1",0.8,1.27,1.8],"leap":["mg_area2",1.2,1.8,2.3],"nova":["mg_2h4",0.5,0.93,1.5],"hurt":["mx_react",0,0.12,0.5],"c0":["mg_1h2",0.25,0.5,0.8],"c1":["mg_1h1",0.55,0.8,1.15],"c2":["mg_1h3",0.55,0.8,1.2]},"spin":["mg_1h1",0.8,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["mg_2hcast",0.63]},"healer":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["mg_idle",0],"acts":{"atk0":["mg_cast1",0.3,0.6,1.0],"atk1":["mg_1h3",0.5,0.8,1.2],"atk2":["mg_2h2",0.8,1.3,1.7],"heavy":["mg_area1",0.8,1.27,1.8],"slam":["mg_area2",1.2,1.8,2.3],"leap":["mg_2h5",1.6,2.07,2.6],"nova":["mg_area1",0.8,1.27,1.8],"hurt":["mx_react",0,0.12,0.5],"c0":["mg_cast1",0.3,0.6,0.95],"c1":["mg_1h3",0.55,0.8,1.1],"c2":["mg_2h2",0.9,1.3,1.6]},"spin":["mg_cast1",0.55,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["mg_2hcast",0.63]}};
+(function () { const MX = {"greatsword":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["gs_idle",0],"acts":{"atk0":["gs_attack",0.1,0.47,0.8],"atk1":["gs_slash",0.2,0.57,0.9],"atk2":["gs_slash4",0.3,0.73,1.0],"heavy":["gs_slash3",0.35,0.8,1.0],"slam":["gs_jump",0.55,1.03,1.4],"leap":["gs_jump",0.2,1.03,1.4],"nova":["gs_slash",0.2,0.57,0.95],"hurt":["mx_react",0,0.12,0.5],"c0":["gs_combo",0.2,0.73,1.05],"c1":["gs_combo",1.05,1.67,1.95],"c2":["gs_combo",1.95,2.57,3.1],"gsweep":["gs_slash",0.2,0.57,0.95],"gchop":["gs_chopplunge",0.35,0.8,1.4],"gdash":["gs_combo",0.2,0.73,1.05],"gdash2":["gs_combo",1.05,1.67,1.95],"gdash3":["gs_combo",1.95,2.57,3.1],"gleap":["gs_leapplunge",0.3,1.03,1.7],"gkneel":["gs_kneelplunge",1.85,2.42,3.4],"gspin":["gs_spin",0.25,1.07,1.5],"gback":["gs_slash4",0.3,0.73,1.0]},"spin":["gs_attack",0.47,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["gs_cast",1.0]},"hammer":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["gs_idle",0],"acts":{"atk0":["gs_slash4",0.3,0.73,1.0],"atk1":["gs_attack",0.1,0.47,0.8,1],"atk2":["gs_slash3",0.35,0.85,1.0],"heavy":["gs_jump",0.5,1.03,1.4],"slam":["gs_jump",0.55,1.03,1.4],"leap":["gs_jump",0.2,1.03,1.4],"nova":["gs_slash",0.2,0.57,0.95],"hurt":["mx_react",0,0.12,0.5],"c0":["gs_combo",0.2,0.73,1.05],"c1":["gs_combo",1.05,1.67,1.95],"c2":["gs_combo",1.95,2.57,3.1]},"spin":["gs_attack",0.47,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["gs_cast",1.0]},"spear":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["gs_idle",0],"acts":{"atk0":["sp_stab",0.5,0.9,1.15],"atk1":["gs_slash",0.2,0.57,0.9],"atk2":["sp_stab",1.2,1.43,1.7],"heavy":["gs_slash3",0.35,0.8,1.0],"slam":["gs_jump",0.55,1.03,1.4],"leap":["gs_jump",0.2,1.03,1.4],"nova":["gs_attack",0.1,0.47,0.8,1],"hurt":["mx_react",0,0.12,0.5],"c0":["sp_stab",0.45,0.9,1.15],"c1":["sp_stab",1.15,1.43,1.7],"c2":["gs_attack",0.25,0.47,0.8],"c3":["gs_slash3",0.35,0.8,1.2]},"spin":["gs_attack",0.47,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["gs_cast",1.0]},"fist":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["fi_idle",0],"acts":{"atk0":["fi_cross",0.62,1.0,1.3],"atk1":["fi_hook",0.6,0.97,1.3],"atk2":["fi_upper",0.2,0.53,0.85],"heavy":["fi_mma",0.25,0.5,0.8],"slam":["fi_knee",0.33,0.57,0.9],"leap":["fi_knee",0.15,0.57,1.0],"nova":["fi_round",0.5,0.87,1.25],"hurt":["mx_react",0,0.12,0.5],"c0":["fi_quad",0.3,0.43,0.55],"c1":["fi_quad",0.55,0.63,0.78],"c2":["fi_quad",0.78,0.87,1.0],"c3":["fi_hook",0.65,0.97,1.25],"c4":["fi_upper",0.25,0.53,0.85]},"spin":["fi_round",0.87,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["fi_upper",0.53]},"mage":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["mg_idle",0],"acts":{"atk0":["mg_1h1",0.5,0.8,1.2],"atk1":["mg_1h2",0.25,0.5,0.9],"atk2":["mg_1h3",0.5,0.8,1.2],"heavy":["mg_2h1",0.7,1.13,1.6],"slam":["mg_area1",0.8,1.27,1.8],"leap":["mg_area2",1.2,1.8,2.3],"nova":["mg_2h4",0.5,0.93,1.5],"hurt":["mx_react",0,0.12,0.5],"c0":["mg_1h2",0.25,0.5,0.8],"c1":["mg_1h1",0.55,0.8,1.15],"c2":["mg_1h3",0.55,0.8,1.2]},"spin":["mg_1h1",0.8,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["mg_2hcast",0.63]},"healer":{"carry":0,"lift":0,"mx":1,"idleA":1,"roll":["mx_roll",0.6],"dash":["Running",0.2],"air":["Running",0.3],"idle":["mg_idle",0],"acts":{"atk0":["mg_cast1",0.3,0.6,1.0],"atk1":["mg_1h3",0.5,0.8,1.2],"atk2":["mg_2h2",0.8,1.3,1.7],"heavy":["mg_area1",0.8,1.27,1.8],"slam":["mg_area2",1.2,1.8,2.3],"leap":["mg_2h5",1.6,2.07,2.6],"nova":["mg_area1",0.8,1.27,1.8],"hurt":["mx_react",0,0.12,0.5],"c0":["mg_cast1",0.3,0.6,0.95],"c1":["mg_1h3",0.55,0.8,1.1],"c2":["mg_2h2",0.9,1.3,1.6]},"spin":["mg_cast1",0.55,0.02],"flow":{"roll":["mx_roll",0.2,1.25]},"raise":["mg_2hcast",0.63]}};
   for (const k in MX) if (M3D_DEF[k]) { const o = MX[k]; Object.assign(M3D_DEF[k], o); M3D_DEF[k].acts = Object.assign({}, o.acts); }
   for (const k of ['dual', 'gunner']) if (M3D_DEF[k]) M3D_DEF[k].acts.hurt = ['mx_react', 0, .12, .5];
 })();
@@ -22092,13 +22302,13 @@ function m3dModel(cls) {
 in vec3 aP; in vec3 aN; in uvec4 aJ; in vec4 aW; in float aC; in vec2 aT; out vec2 vT;
 uniform mat4 uJ[${NJ}];
 uniform float uYaw, uEl, uOut, uScale; uniform vec2 uOff;
-out vec3 vN; out vec3 vP; flat out int vC;
+out vec3 vN; out vec3 vP; flat out int vC; out float vGy;
 void main(){
   vec3 p = aP / 16000.0, n = aN / 127.0; vC = int(aC + 0.5); vP = p; vT = aT;
   vec4 w = aW / 255.0;
   mat4 M = uJ[aJ.x]*w.x + uJ[aJ.y]*w.y + uJ[aJ.z]*w.z + uJ[aJ.w]*w.w;
   vec3 q = (M * vec4(p,1.0)).xyz; vec3 m = normalize(mat3(M) * n);
-  q += m * uOut;
+  q += m * uOut; vGy = q.y;
   float c = cos(uYaw), s = sin(uYaw);
   vec3 W = vec3(q.x*c + q.z*s, q.y, -q.x*s + q.z*c); vec3 Wn = vec3(m.x*c + m.z*s, m.y, -m.x*s + m.z*c);
   float ce = cos(uEl), se = sin(uEl);
@@ -22108,11 +22318,12 @@ void main(){
 }`;
     const FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vP; flat in int vC; in vec2 vT; uniform sampler2D uTex;
+in vec3 vN; in vec3 vP; flat in int vC; in vec2 vT; in float vGy; uniform sampler2D uTex;
 uniform vec3 uPal[8]; uniform vec3 uEye; uniform vec4 uF1, uF2, uF3; uniform vec2 uRing;
 uniform float uFlash, uOutPass, uAlpha, uGlow, uTrim;
 out vec4 o;
 void main(){
+  if (vGy < -0.04) discard;
   vec3 tx = texture(uTex, vT).rgb; vec3 b = vC < 8 ? uPal[vC] : tx * 1.06;
   if (uOutPass > 0.5) { o = vec4((b*0.16 + vec3(0.06,0.02,0.04))*uAlpha, uAlpha); return; }
   vec3 N = normalize(vN); vec3 L = normalize(vec3(-0.45, 0.7, 0.6));
