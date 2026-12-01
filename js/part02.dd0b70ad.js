@@ -19512,7 +19512,7 @@ function mxComboAct(step, last) {
     addLight(x, y, r * 1.7, c4[1], .55, 30); G.hitStop = Math.max(G.hitStop, .08); shake(12 + r / 40); camPunch(.06); sfx('boom');
   }
   // forward lunge spread over t seconds (afterimages, short i-frames)
-  function lunge(a, L, t = .16) { const n = 8; P.invuln = Math.max(P.invuln, t + .15);
+  function lunge(a, L, t = .16) { const n = 8; P.invuln = Math.max(P.invuln, t + .15); P.noLayerT = G.time + t + .05;
     for (let i = 0; i < n; i++) later(i * t / n, () => { moveEnt(P, Math.cos(a) * L / n, Math.sin(a) * L / n * .8, P_R); if (P.rig && i % 2 === 0) P.rig.ghosts.push({ x: P.x, y: P.y, z: P.z, face: P.face, J: P.rig.J, life: .22 }); }); }
   // leap at the nearest enemy (lands just in front of it so the blade comes down on it) and plunge
   function leap(range, sp, onLand, nm = 'gleap') {
@@ -19676,6 +19676,100 @@ function mxComboAct(step, last) {
     X.skills[2].cd = 5.0; X.skills[2].accent = '#fbbf24'; [2.4, 2.75, 3.15, 3.6, 4.1].forEach((m, j) => { X.skills[2].forms[j].dmgMult = m; });
   } catch (e) { }
 })();
+
+// ================= LEGS KEEP WORKING DURING ATTACKS / SKILLS (all classes) =================
+// Before: any attack or skill played one full-body pose, so walking while attacking slid a frozen pair of legs over the ground.
+// Now, while a hero attacks and moves at the same time:
+//   • hips + legs come from the walk cycle, at the speed the hero really moves (stride matched → feet don't slide)
+//   • the upper body keeps the attack / shooting pose and stays turned toward the target
+//   • the hips twist toward the direction of travel; backing away from the target plays the walk backwards (backpedal)
+// Kicks, jump attacks, rolls and dashes keep their own legs.
+const M3L_NO = { roll: 1, dash: 1, slide: 1, leap: 1 };
+const M3L_LEGCLIP = /kick|knee|round|mma|hurr|jump|roll|flip|plunge/i;
+function qinv(a) { return [-a[0], -a[1], -a[2], a[3]]; }
+// lower-body joint set (everything under the hips that is not the spine chain) + the spine root
+function m3lSets(m) {
+  if (m._low) return m._low;
+  const par = m.par, NJ = m.NJ, low = new Uint8Array(NJ), top = j => { let k = j; while (k > 0 && par[k] !== 0) k = par[k]; return k; };
+  const sr = m.jHead > 0 ? top(m.jHead) : -1;
+  for (let j = 1; j < NJ; j++) if (top(j) !== sr) low[j] = 1;
+  m._sr = sr; m._legs = []; for (let j = 1; j < NJ; j++) if (par[j] === 0 && low[j]) { const ch = [j]; for (let k = j + 1; k < NJ; k++) if (par[k] === ch[ch.length - 1]) ch.push(k); if (ch.length >= 3) m._legs.push(ch); }
+  return m._low = low;
+}
+// ground distance covered by one loop of a walk / run clip (model units), for clips that don't carry it:
+// the planted foot moves backwards under the hips at body speed, so the fastest backward foot speeds give the body speed
+// (checked against the Mixamo clips, whose real stride is known: within ~10%)
+function m3lStride(m, name) {
+  const c = m.clips[name]; if (!c) return 0; if (c.stride > .1) return c.stride; if (c._sd != null) return c._sd;
+  m3lSets(m); const vs = [];
+  try {
+    const N = 48, rot = (q, v) => { const r = qmul(qmul(q, [v[0], v[1], v[2], 0]), qinv(q)); return [r[0], r[1], r[2]]; };
+    for (const ch of m._legs) { let pz = null;
+      for (let i = 0; i <= N; i++) { const s = m3dSample(m, name, c.t0 + c.d * i / N); let p = [0, 0, 0];
+        for (let k = 2; k >= 0; k--) { const j = ch[k]; p = rot(s.q[j], p); p = [p[0] + m.rt[j][0], p[1] + m.rt[j][1], p[2] + m.rt[j][2]]; }
+        p = rot(s.q[0], p); if (pz != null) { const v = -(p[2] - pz) / (c.d / N); if (v > 0) vs.push(v); } pz = p[2]; } }
+  } catch (e) { vs.length = 0; }
+  if (!vs.length) return c._sd = 0;
+  vs.sort((a, b) => b - a); const n = Math.max(1, Math.round(vs.length * (name === 'Walking' ? .5 : .12)));
+  return c._sd = vs.slice(0, n).reduce((a, b) => a + b, 0) / n * c.d;
+}
+(function m3Layer() {
+  if (typeof m3dTarget !== 'function' || typeof m3dRender !== 'function') return;
+  // remember where the last attack was aimed, so the body can stay on the target while the feet travel elsewhere
+  if (typeof aim === 'function') { const _aim = aim; aim = function () { const a = _aim.apply(this, arguments); try { if (P) { P.afx = Math.cos(a); P.afy = Math.sin(a); P.afAt = G.time; } } catch (e) { } return a; }; }
+  // stride-matched walk / run for the classes without Mixamo motion sets (dual, gunner): cadence follows the real ground speed
+  const _mt = m3dTarget;
+  // acts that still point at a clip the current model no longer has (the boxer's kicks after the motion-set swap) played the idle pose
+  const FIX = { kick0: ['fi_mma', .3, .58, .9], kick1: ['fi_round', .6, 1.1, 1.5], kick2: ['fi_hurricane', .8, 1.08, 1.45], nova: ['fi_round', .55, 1.1, 1.55] };
+  m3dTarget = function (m, rig, st, dt) {
+    const D = m.def;
+    if (!m._actfix && D && D.acts) { m._actfix = 1; for (const k in D.acts) if (!m.clips[D.acts[k][0]] && FIX[k] && m.clips[FIX[k][0]]) D.acts[k] = FIX[k]; }
+    if (D && !D.mx && !rig.clip && st.moving && st.vel > 8 && !(typeof P !== 'undefined' && P && P.rig === rig && (P.z || 0) > 3)) {
+      const px = 80 * (M3D.worldH / 50) * 1.08 * (D.sc || .72) / 2, v = st.vel, mag = st.mag ?? 1, Wk = m.clips.Walking, R = m.clips[D.run[0]];
+      if (Wk && mag < .62) { const sd = m3lStride(m, 'Walking'); if (sd > .1) { st.walk = ((st.walk || 0) + dt * clamp(v / (sd * px), .35, 2.2) * Wk.d) % Wk.d; return { key: 'walk', clip: 'Walking', t: Wk.t0 + st.walk, loco: 1 }; } }
+      else if (R) { const sd = m3lStride(m, D.run[0]); if (sd > .1) { st.run = ((st.run || 0) + dt * clamp(v / (sd * px), .45, 2.4) * R.d) % R.d; return { key: 'run', clip: D.run[0], t: R.t0 + st.run, loco: 1 }; } }
+    }
+    return _mt.apply(this, arguments);
+  };
+  const _mr = m3dRender;
+  m3dRender = function (rig, face, look, opt) { const st = rig && rig.m3; if (st) { st.mvx = (opt && opt.mvx) || 0; st.mvy = (opt && opt.mvy) || 0; } return _mr.apply(this, arguments); };
+})();
+// options for drawing the local hero: body faces the attack direction while an attack is playing, feet follow the stick
+function m3heroOpt(face) {
+  const o = { fx: P.fx ?? face, fy: P.fy ?? 0, moving: !!P.moving, mag: Math.hypot(P.smx || 0, P.smy || 0), mvx: P.moving ? P.smx || 0 : 0, mvy: P.moving ? P.smy || 0 : 0 };
+  const c = P.rig && P.rig.clip;
+  if (c && P.afAt != null && !M3L_NO[c.name] && c.name !== 'spin' && G.time - P.afAt <= c.t + .3) { o.fx = P.afx; o.fy = P.afy; }
+  return o;
+}
+// called from m3dPose: returns the pose with the walking lower body layered under the attack
+function m3dLayer(m, rig, st, tg, pose, dt) {
+  const c = rig.clip, isP = typeof P !== 'undefined' && P && P.rig === rig;
+  const want = !!(c && st.moving && !M3L_NO[c.name] && tg.clip && !M3L_LEGCLIP.test(tg.clip) && !(isP && ((P.z || 0) > 3 || P.dash || P.leap || P.dodge || P.noLayerT > G.time)));
+  st.lw = (st.lw || 0) + ((want ? 1 : 0) - (st.lw || 0)) * Math.min(1, dt * (want ? 14 : 9));
+  if (st.lw < .02 || !c) { if (!c) st.lw = 0; return pose; }
+  const low = m3lSets(m), sr = m._sr; if (sr < 0 || !m._legs.length) return pose;
+  let lt = st.lLast;
+  if (st.moving) { // advance the walk cycle here too, so it carries on seamlessly when the attack ends
+    const k0 = st.walk || 0, r0 = st.run || 0, mag = st.mag; st.mag = Math.min(mag ?? 1, .5);
+    let g; try { g = m3dTarget(m, { clip: null }, st, dt); } finally { st.mag = mag; }
+    if (g && g.loco) {
+      // direction of travel relative to the body: twist the hips toward it; backing away walks backwards
+      const mvx = st.mvx || 0, mvy = st.mvy || 0; let tw = 0, back = false;
+      if (Math.hypot(mvx, mvy) > .1 && !tg.spin) { let rel = Math.atan2(mvx, mvy) - (st.yaw || 0); while (rel > Math.PI) rel -= TAU; while (rel < -Math.PI) rel += TAU;
+        back = Math.abs(rel) > (st.lback ? 1.75 : 2.1); if (back) rel = rel > 0 ? rel - Math.PI : rel + Math.PI; tw = clamp(rel, -.9, .9) * .8; }
+      st.lback = back;
+      st.tw = (st.tw || 0) + (tw - (st.tw || 0)) * Math.min(1, dt * 10);
+      let t = g.t; if (back) { const Ck = m.clips[g.clip], d = Ck.d, isW = g.key === 'walk', prev = isW ? k0 : r0, now = isW ? st.walk : st.run, adv = ((now - prev) % d + d) % d, ph = ((prev - adv) % d + d) % d; if (isW) st.walk = ph; else st.run = ph; t = Ck.t0 + ph; }
+      lt = st.lLast = { clip: g.clip, t };
+    }
+  }
+  if (!lt) return pose;
+  const L = m3dSample(m, lt.clip, lt.t), q = pose.q.slice(), q0 = qmul(qax(0, 1, 0, st.tw || 0), L.q[0]);
+  q[sr] = qmul(qinv(q0), qmul(pose.q[0], pose.q[sr]));   // chest keeps the attack's own orientation
+  q[0] = q0; for (let j = 1; j < q.length; j++) if (low[j]) q[j] = L.q[j];
+  const lay = { q, h: [L.h[0], L.h[1], L.h[2]] };
+  return st.lw >= .995 ? lay : m3dBlend(pose, lay, st.lw);
+}
 
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
@@ -22417,6 +22511,7 @@ function m3dPose(m, rig, st, dt) {
   let pose = m3feelCarry(m, tg, m3dSample(m, tg.clip, tg.t), st);
   if (tg.rec > 0) pose = m3dBlend(pose, m3dSample(m, D.idle[0], D.idle[1]), tg.rec);
   if (st.from) { st.fade += dt / (tg.act ? .14 : .2); if (st.fade >= 1) st.from = null; else pose = m3dBlend(st.from, pose, sstep(st.fade)); }
+  if (typeof m3dLayer === 'function') pose = m3dLayer(m, rig, st, tg, pose, dt);
   st.pose = pose;
   const NJ = m.NJ, q = pose.q.slice(), T = (G.time || 0);
   if (tg.idle) { q[m.jSpine] = qmul(q[m.jSpine], qax(1, 0, 0, Math.sin(T * 2.2) * .025)); q[m.jHead] = qmul(q[m.jHead], qax(0, 1, 0, Math.sin(T * .9) * .06)); }
@@ -22487,7 +22582,7 @@ function use3D(rig) { return rig && M3D_DEF[rig.cls] && OPT.m3d !== 0 && !M3D.fa
 (function wire3D() {
   const _dr = drawRig; drawRig = function (g, x, y, z, face, rig, alpha, ghost) {
     if (!ghost && use3D(rig) && typeof P !== 'undefined' && P && rig === P.rig) {
-      const ok = m3dDraw(g, x, y, z, face, rig, alpha ?? 1, { fx: P.fx ?? face, fy: P.fy ?? 0, moving: !!P.moving, mag: Math.hypot(P.smx || 0, P.smy || 0) });
+      const ok = m3dDraw(g, x, y, z, face, rig, alpha ?? 1, typeof m3heroOpt === 'function' ? m3heroOpt(face) : { fx: P.fx ?? face, fy: P.fy ?? 0, moving: !!P.moving, mag: Math.hypot(P.smx || 0, P.smy || 0) });
       if (ok) return;
     }
     return _dr.apply(this, arguments);
