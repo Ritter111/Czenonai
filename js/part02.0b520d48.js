@@ -18516,7 +18516,7 @@ function maSprite(im, m, set, i) {
 }
 function maLoad() {
   if (MA.ready || MA.loading) return; const R = m3Get('map_art'); if (!R) return; MA.loading = true; let left = 3;
-  const done = () => { if (--left) return; try { maInstall(); MA.ready = true; if (typeof MAP !== 'undefined' && MAP && MAP._maPend) { MAP._maPend = 0; maGround(MAP); } } catch (e) { console.warn('mapart', e); } };
+  const done = () => { if (--left) return; try { maInstall(); MA.ready = true; if (typeof MAP !== 'undefined' && MAP && MAP._maPend) { MAP._maPend = 0; maGround(MAP); } if (typeof MAP !== 'undefined' && MAP && MAP._taPend && typeof taGround === 'function') { MAP._taPend = 0; taGround(MAP); } } catch (e) { console.warn('mapart', e); } };
   const ld = (src, fn) => { const im = new Image(); im.onload = () => { try { fn(im); } catch (e) { console.warn('mapart', e); } done(); }; im.onerror = done; im.src = src; };
   ld(R.A, im => { MA.A = R.mA.map((m, i) => m ? maSprite(im, m, 'A', i) : null); });
   ld(R.B, im => { MA.B = R.mB.map((m, i) => m ? maSprite(im, m, 'B', i) : null); });
@@ -19405,8 +19405,10 @@ function gglDraw(th) {
   if (!GGL.ok || (window.DBG && DBG.ng) || !MAP || !MAP.ground || !MAP.ground.width) return false;
   const gl = gglInit(); if (!gl) return false;
   const G0 = MAP.ground; if (G0.width > GGL.maxTex || G0.height > GGL.maxTex) return false;
-  const sig = (MAP.def && MAP.def.id) + '|' + G0.width + 'x' + G0.height + '|' + !!G0._bases + !!G0._foot + !!G0._hills + '|' + (G0._ver || 0);
-  if (sig !== GGL.sig || GGL.cur !== G0) { GGL.sig = sig; GGL.cur = G0; gl.bindTexture(gl.TEXTURE_2D, GGL.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  if (!G0._gglWatch) { G0._gglWatch = 1; const x = G0.getContext('2d');
+    for (const fn of ['drawImage', 'fillRect', 'fill', 'stroke', 'putImageData', 'clearRect', 'fillText', 'strokeText']) { const f = x[fn]; x[fn] = function () { G0._dirty = 1; return f.apply(this, arguments); }; } }
+  const sig = (MAP.def && MAP.def.id) + '|' + G0.width + 'x' + G0.height, now = performance.now();
+  if (sig !== GGL.sig || GGL.cur !== G0 || (G0._dirty && now - (GGL.up || 0) > 300)) { GGL.sig = sig; GGL.cur = G0; G0._dirty = 0; GGL.up = now; gl.bindTexture(gl.TEXTURE_2D, GGL.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, G0); }
   const sc = Math.min(DPR, 1.25), W = Math.round(VW * sc), H = Math.round(VH * sc), c = GGL.cv;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
