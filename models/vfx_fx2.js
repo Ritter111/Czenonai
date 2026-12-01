@@ -1,1 +1,0 @@
-(window.M3REG = window.M3REG || {})["vfx_fx2"] = {"dec":"assets/vfx_fx2/dec.webp","glow":"assets/vfx_fx2/glow.webp","slash":"assets/vfx_fx2/slash.webp","dust":"assets/vfx_fx2/dust.webp","anchDust":0.9,"src":"Meshy text-to-image nano-banana-2-lite tasks 01a22daa-d34f-77e1-9a8d-a442f95dff30 (water/wind/light/dark marks) + 01a22daa-d705-7358-8fb0-474a3f2601f0 (slashes + dust)"};
