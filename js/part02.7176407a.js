@@ -6239,6 +6239,7 @@ function recalcStats(p, fill = false) {
             subs[s.key] = (subs[s.key] ?? 0) + Math.round(s.value * rm * 10) / 10;
         }
     }
+    if (globalThis.psvSubs) globalThis.psvSubs(p, subs);
     p.subStats = subs;
     const rawMaxHp = 80 + p.stats.con * 10 + p.level * 18 + gearHp;
     const rawMaxSp = 40 + p.stats.int * 7 + p.level * 6;
@@ -12715,7 +12716,7 @@ function useUlt() {
   const ang = aim(520);
   later(.12, () => { G.flash = .5; shake(16); SKILLS[S.cls][4]({ m: mult, t: form.tier, ang, el: sk.element, col: sk.accent, sk }); });
 }
-const leapTo = (range, dur, onLand) => { const e = nearestEnemy(P.x, P.y, range); const a = Math.atan2(P.fy, P.fx); const tx = e ? e.x : P.x + Math.cos(a) * 160, ty = e ? e.y : P.y + Math.sin(a) * 160; P.leap = { sx: P.x, sy: P.y, tx, ty, t: 0, dur, onLand }; P.iframe = 0; P.invuln = Math.max(P.invuln, dur + .1); rigAct('leap'); };
+const leapTo = (range, dur, onLand) => { const e = nearestEnemy(P.x, P.y, range); const a = Math.atan2(P.fy, P.fx); const tx = e ? e.x : P.x + Math.cos(a) * 160, ty = e ? e.y : P.y + Math.sin(a) * 160; P.leap = { sx: P.x, sy: P.y, tx, ty, t: 0, dur, onLand }; P.iframe = 0; P.invuln = Math.max(P.invuln, dur + .1); rigAct('leap', { d: dur + .08 }); if (typeof leapFX === 'function') leapFX(P.leap); };
 const SKILLS = {
   greatsword: [
     c => { const dl = rigAct('heavy'); later(dl, () => { hitArc(P.x, P.y, c.ang, 145, 2.8, S.atk * c.m * .6, { el: 'fire', skill: 1, kb: 1.6, melee: 1 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: c.ang, r: 145, arc: 2.8, col: c.col, dur: .3, big: 1 });
@@ -12876,7 +12877,7 @@ function revive() {
 function gainExp(v) {
   if (typeof bonus === 'function') v *= 1 + bonus('exp');
   S.exp += Math.round(v); let up = 0;
-  while (S.exp >= S.expNext && S.level < 120) { S.exp -= S.expNext; S.level++; S.statPoints += 3; S.skillPoints += 1; S.expNext = BAL.expNext(S.level); up++; }
+  while (S.exp >= S.expNext && S.level < 120) { S.exp -= S.expNext; S.level++; S.statPoints += 3; S.skillPoints += 2; S.expNext = BAL.expNext(S.level); up++; }
   if (up) recalc(true); else recalc();
   if (up > 0) { bigMsg('LEVEL UP!', `เลเวล ${S.level} • แต้มสเตตัส +${up * 3} • แต้มสกิล +${up}`); sfx('lvl');
     addFx({ type: 'aura', x: P.x, y: P.y, r: 120, col: '#ffe07a', dur: 1.2 }); for (let i = 0; i < 50; i++) G.parts.push({ x: P.x + rand(-40, 40), y: P.y - rand(0, 30), vx: rand(-30, 30), vy: -rand(80, 260), life: rand(.6, 1.4), max: 1.4, col: pick(['#ffe07a', '#fff', '#ffb03a']), size: rand(2, 5), glow: 1 }); markMenus(); }
@@ -12929,7 +12930,7 @@ function killEnemy(e) {
   // drops: 4-tier system with night x2.5 and boss x10
   const rar = typeof itmDrops === 'function' ? itmDrops(e, n) : XEQ.rollDropRarity(Math.max(1, n), e.isBoss, G.night);
   if (rar) dropLoot(e.x, e.y, 'item', genGear(e.level, rar));
-  else if (!e.isBoss && Math.random() < .18) dropLoot(e.x, e.y, 'pot', Math.random() < .65 ? 'hp' : 'sp');
+  else if (!e.isBoss && Math.random() < .18) dropLoot(e.x, e.y, 'pot', (Math.random() < .65 ? 'hp' : 'sp') + potRoll(e));
   if (Math.random() < (e.isBoss ? .06 : .004)) { const pet = newPet(null, rollPetRank(e.isBoss)); dropLoot(e.x + 16, e.y - 8, 'pet', pet); toast(`🐾 ดรอปสัตว์เลี้ยงระดับ ${pet.rank}! พบ "${pet.name}"`); bigMsg('PET ' + pet.rank + '!', pet.name); sfx('lvl'); }
   const ap = activePet(); if (ap) { const pg = XR.applyPetExpGain(ap, e.isBoss ? 45 : 10); if (pg.levelsGained) { toast(`🐾 ${ap.name} เลเวลอัปเป็น Lv.${ap.level}! ระยะเก็บของ ${XR.getPetPickupRadius(ap.level)}`); recalc(); } }
   if (e.isBoss && !MAP.def.tower) { G.bossT = 90; bigMsg('BOSS DEFEATED', e.name + ' พ่ายแพ้!'); sfx('boom'); for (let i = 0; i < 60; i++) { const a = rand(0, 7), s = rand(100, 500); G.parts.push({ x: e.x, y: e.y - 40, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(.5, 1.2), max: 1.2, col: pick([e.color, '#fff', '#ffe07a']), size: rand(3, 6), glow: 1 }); } }
@@ -13123,8 +13124,8 @@ function updatePlayer(dt, mv) {
     for (const e of alive()) if (!d.hit.has(e) && Math.hypot(e.x - P.x, e.y - P.y) < d.w / 2 + e.R) { d.hit.add(e); d.onHit(e); }
     for (let k = 0; k < 3; k++) G.parts.push({ x: P.x + rand(-10, 10), y: P.y - rand(10, 80), vx: -d.vx * .05, vy: 0, life: .3, max: .3, col: CLASSES[S.cls].color, size: 4, glow: 1 });
     if (d.t <= 0) P.dash = null; return; }
-  if (P.leap) { const l = P.leap; l.t += dt; const k = Math.min(1, l.t / l.dur); const nx = l.sx + (l.tx - l.sx) * k, ny = l.sy + (l.ty - l.sy) * k; if (canStand(nx, ny, P_R)) { P.x = nx; P.y = ny; } P.z = Math.sin(k * Math.PI) * 130;
-    if (k >= 1) { P.z = 0; P.leap = null; l.onLand(); impactFX(P.x, P.y, 'physical', 2.2, 6); addDecal(P.x, P.y, 110, 'crack', 6); camPunch(.04); } return; }
+  if (P.leap) { const l = P.leap; l.t += dt; const k = Math.min(1, l.t / l.dur); leapPos(l, k);
+    if (k >= 1) { P.z = 0; P.leap = null; l.onLand(); impactFX(P.x, P.y, 'physical', 2.2, 6); leapLand(); } return; }
   if (P.spin) { const s = P.spin; s.t -= dt; s.acc += dt; s.a += dt * 18; if (s.acc >= s.tick) { s.acc -= s.tick; s.fn(); sfx('swing'); } if (s.t <= 0) P.spin = null; }
   let [mx, my] = mv; { const a = 1 - Math.exp(-dt * (Math.hypot(mx, my) > .1 ? 18 : 24)); P.smx = (P.smx || 0) + (mx - (P.smx || 0)) * a; P.smy = (P.smy || 0) + (my - (P.smy || 0)) * a; if (Math.hypot(mx, my) > .1 || Math.hypot(P.smx, P.smy) > .08) { mx = P.smx; my = P.smy; } } const ml = Math.hypot(mx, my); P.moving = ml > .1;
   if (P.rootT > G.time) P.moving = false;
@@ -13638,7 +13639,7 @@ function rigAct(name, opt = {}) {
     case 'buff': c = { d: .8, hit: .4, k: [[.35, { R: raise.R, L: raise.L, lean: -.16, head: -.3, cr: 4 }], [.75, { R: raise.R, L: raise.L, lean: -.12, head: -.25, cr: 2 }]] }; break;
     case 'raise': c = { d: opt.d || .75, hit: .4, k: [[.3, { R: raise.R, L: raise.L, lean: -.1, head: -.25 }], [.8, { R: raise.R, L: raise.L, lean: -.08, head: -.2 }]] }; break;
     case 'slam': c = { d: .6, hit: .55, k: [[.32, { R: raise.R, L: raise.L, lean: -.2, cr: -4 }], [.55, { R: [26, -26, 1.1], L: rest.L && [22, -28, 1.0], lean: .42, cr: 15, rx: 8 }], [.85, { R: [24, -24, 1.15], L: rest.L && [20, -26, 1.05], lean: .36, cr: 12, rx: 8 }]] }; break;
-    case 'leap': c = { d: .62, hold: 0, k: [[.15, { cr: 14, lean: .1, R: [4, -36, -.4] }], [.35, { cr: -6, lean: .1, R: [14, -60, 1.3] }], [.68, { cr: 16, lean: .35, R: [22, -40, 1.45], rx: 6 }], [.85, { cr: 14, lean: .3, R: [22, -38, 1.45], rx: 6 }]] }; break;
+    case 'leap': c = { d: opt.d || .62, hold: 0, k: [[.15, { cr: 14, lean: .1, R: [4, -36, -.4] }], [.35, { cr: -6, lean: .1, R: [14, -60, 1.3] }], [.68, { cr: 16, lean: .35, R: [22, -40, 1.45], rx: 6 }], [.85, { cr: 14, lean: .3, R: [22, -38, 1.45], rx: 6 }]] }; break;
     case 'shoot': { const a = rig.aimA; c = { d: opt.d || .5, hold: 1, k: [[.2, { R: [24, -55 + Math.sin(a) * 6, a], L: [19, -47 + Math.sin(a) * 6, a], lean: .04, cr: 2 }]] }; break; }
     case 'slide': c = { d: opt.d || .4, hold: 0, k: [[.15, { lean: -.32, cr: 11, rx: -5, R: [24, -50, 0], L: [19, -44, .05], head: .1 }], [.8, { lean: -.26, cr: 9, rx: -4, R: [24, -50, 0], L: [19, -44, .05], head: .1 }]] }; rig.aimT = .6; break;
     case 'hurt': rig.hurtT = .28; return 0;
@@ -15537,7 +15538,7 @@ function saFrame(g, rank, round) {
 }
 
 // html helpers used by the UI
-function skillRank(cls, key) { if (key[0] === 'r') return RSK[cls][+key.slice(1)].rank; return XC(cls).skills[+key.slice(1)].isUltimate ? 'U' : 'B'; }
+function skillRank(cls, key) { if (key[0] === 'p') return PSV[cls][+key.slice(1)].rank; if (key[0] === 'r') return RSK[cls][+key.slice(1)].rank; return XC(cls).skills[+key.slice(1)].isUltimate ? 'U' : 'B'; }
 function skillImg(cls, key, round, cls2 = '') { const rk = skillRank(cls, key), fx = rk === 'SSS' || rk === 'U' ? 'sk-max' : rk === 'SS' || rk === 'S' ? 'sk-hi' : '';
   if (cls2 === 'mini') return `<img class="skart mini" src="${skillArt(cls, key, round)}" alt="">`;
   return `<span class="skw ${fx} ${round ? 'rd' : ''} ${cls2}"><img class="skart" src="${skillArt(cls, key, round)}" alt=""></span>`; }
@@ -16451,11 +16452,11 @@ function renderPanel() {
     const badge = r => `<span style="display:inline-block;min-width:30px;text-align:center;font-weight:900;font-size:12px;padding:1px 6px;border-radius:6px;background:${RANK[r].c}22;color:${RANK[r].c};border:1px solid ${RANK[r].c};${r === 'SSS' ? 'text-shadow:0 0 6px ' + RANK[r].c : ''}">${r}</span>`;
     const slotBtns = key => `<div style="display:flex;gap:3px;margin-top:4px">${[0, 1, 2, 3].map(s => `<button class="btn sm" style="padding:2px 8px;${S.slots[s] === key ? 'background:#ffd23a;color:#2a1a08' : ''}" onclick="setSlot(${s},'${key}')">${s + 1}</button>`).join('')}<span class="m" style="align-self:center;margin-left:4px">ใส่ช่องสกิล</span></div>`;
     const rows2 = rows.split('<div class="skrow"').map((h, i) => i === 0 ? h : '<div class="skrow"' + h).map((h, i) => i === 0 || i > 4 ? h : h.replace('<b>', badge('B') + ' <b>').replace('<div class="lvpips">', (i <= 4 ? slotBtns('b' + (i - 1)) : '') + '<div class="lvpips">')).join('');
-    const rk = RSK[S.cls].map(d => { const lock = S.level < d.lv; return `<div class="skrow" style="border-color:${RANK[d.rank].c}88;${lock ? 'opacity:.55' : ''}"><div class="ic" style="border-color:${RANK[d.rank].c};box-shadow:0 0 10px ${RANK[d.rank].c}66">${skillImg(S.cls, d.id, false, lock ? 'lock' : '')}</div><div class="tx">${badge(d.rank)} <b>${esc(d.name)}</b> ${elChip(d.el)}<div>${esc(d.desc)}</div><div class="m">SP ${d.cost} • คูลดาวน์ ${d.cd} วิ • ดาเมจรวม x${(d.m * (1 + Math.max(0, S.level - d.lv) * .02)).toFixed(1)} • ${lock ? `<b style="color:#f87171">ปลดล็อก Lv.${d.lv}</b>` : '<b style="color:#7dff9a">ปลดล็อกแล้ว</b>'}</div>${lock ? '' : slotBtns(d.id)}</div></div>`; }).join('');
+    const rk = RSK[S.cls].map(d => { const lock = S.level < d.lv; return `<div class="skrow" style="border-color:${RANK[d.rank].c}88;${lock ? 'opacity:.55' : ''}"><div class="ic" style="border-color:${RANK[d.rank].c};box-shadow:0 0 10px ${RANK[d.rank].c}66">${skillImg(S.cls, d.id, false, lock ? 'lock' : '')}</div><div class="tx">${badge(d.rank)} <b>${esc(d.name)}</b> ${elChip(d.el)}<div>${esc(d.desc)}</div><div class="m">SP ${d.cost} • คูลดาวน์ ${rkCd(d).toFixed(1)} วิ • ดาเมจรวม x${(d.m * rkMul(d) * (1 + Math.max(0, S.level - d.lv) * .02)).toFixed(1)} • ${lock ? `<b style="color:#f87171">ปลดล็อก Lv.${d.lv}</b>` : '<b style="color:#7dff9a">ปลดล็อกแล้ว</b>'}</div>${lock ? '' : slotBtns(d.id)}${rkUpHTML(d, lock)}</div></div>`; }).join('');
     p.innerHTML = head('📘 สกิล') + `<div class="pbody"><div style="margin-bottom:8px">แต้มสกิลคงเหลือ: <b style="color:#ffd23a;font-size:18px">${S.skillPoints}</b> <span style="font-size:12px;color:#a99a80">(+1 ทุกเลเวล · อัปแต่ละขั้นปลดล็อกร่างใหม่ของสกิล)</span></div>
       <div style="margin:4px 0 8px;font-size:13px;color:#d9c9a8">ช่องสกิลปัจจุบัน: ${[0, 1, 2, 3].map(s => { const si = slotInfo(s); return `<span class="chip" style="border:1px solid ${si.col};margin-right:4px">${s + 1}: ${skillImg(S.cls, si.key, false, 'mini')} ${esc(si.name)}</span>`; }).join('')}</div>
       <h4 style="margin:6px 0;color:#9ca3af">สกิลพื้นฐาน · ระดับ B</h4>${rows2}
-      <h4 style="margin:14px 0 6px;color:#ffd23a">สกิลขั้นสูง · A / S / SS / SSS</h4><div style="font-size:12px;color:#a99a80;margin-bottom:6px">ปลดล็อกตามเลเวล: A (Lv.8, 14) · S (Lv.20) · SS (Lv.28, 34) · SSS (Lv.42, 50) — ระดับ SS/SSS มีฉากคัตอินและพลังทำลายล้างสูง</div>${rk}</div>`;
+      <h4 style="margin:14px 0 6px;color:#ffd23a">สกิลขั้นสูง · A / S / SS / SSS</h4><div style="font-size:12px;color:#a99a80;margin-bottom:6px">ปลดล็อกตามเลเวล: A (Lv.8, 14) · S (Lv.20) · SS (Lv.28, 34) · SSS (Lv.42, 50) — ระดับ SS/SSS มีฉากคัตอินและพลังทำลายล้างสูง · อัปขั้นได้สูงสุด 5 (ดาเมจ +12%/ขั้น · คูลดาวน์ −4%/ขั้น)</div>${rk}<h4 style="margin:14px 0 6px;color:#7dd3fc">สกิลติดตัว (Passive) · A / S / SS / SSS</h4><div style="font-size:12px;color:#a99a80;margin-bottom:6px">ทำงานตลอดเวลาไม่ต้องกด · ปลดล็อก A Lv.12 · S Lv.25 · SS Lv.38 · SSS Lv.52 · แต้มสกิลได้ +2 ทุกเลเวล</div>${psvHTML()}</div>`;
   } else if (curPanel === 'quest') {
     ensureStory(); const qh = storyText(); let h = `<div class="qbox"><h4>★ เนื้อเรื่องหลัก — ${esc(qh.ch)}</h4>${esc(qh.txt)}<div class="prog"><i style="width:${qh.pct}%"></i></div><div style="font-size:12px;color:#a99a80;margin-top:6px">เศษผลึกอรุณ ${S.shards || 0}/10 · 💎 ${S.gems}</div></div>`;
     h += `<div class="qbox"><h4>📖 บทต่าง ๆ</h4>${CHAPTERS.map((c, i) => `<div style="${i < S.story.ch || S.story.done ? 'color:#7dff9a' : i === S.story.ch ? 'color:#ffd23a' : 'opacity:.55'}">${i < S.story.ch || S.story.done ? '✔' : i === S.story.ch ? '➜' : '•'} บทที่ ${i + 1} · ${esc(c.t)} <span style="font-size:11px;opacity:.7">(ด่าน ${c.a}–${c.a + 3})</span>${i < S.story.ch || S.story.done ? ` <button class="btn sm" style="padding:0 6px;font-size:11px" onclick="closePanel();setTimeout(()=>playScene(${i},'win'),300)">ดูฉากซ้ำ</button>` : ''}</div>`).join('')}</div>`;
@@ -19265,7 +19266,7 @@ SKI.atk = {};
 function skPaint(cls, key, round, ck) {
   if (!SKI.ready) return null;
   const row = SKI.cls.indexOf(cls); if (row < 0) return null;
-  const isR = key[0] === 'r', i = +key.slice(1), col = isR ? 5 + i : i; if (!(col >= 0 && col < 12)) return null;
+  const isR = key[0] === 'r', i = +key.slice(1), col = isR ? 5 + i : key[0] === 'p' ? 12 + i : i; if (!(col >= 0 && col < (SKI.A.naturalWidth / 160 | 0))) return null;
   const rank = skillRank(cls, key);
   const c = document.createElement('canvas'); c.width = c.height = SA_SIZE; const g = c.getContext('2d'), S2 = SA_SIZE / 2;
   g.save(); g.beginPath(); if (round) g.arc(S2, S2, S2 - 3, 0, TAU); else g.roundRect(3, 3, SA_SIZE - 6, SA_SIZE - 6, 18); g.clip();
@@ -19512,7 +19513,7 @@ function mxComboAct(step, last) {
     const step = 42, n = Math.max(2, Math.round(len / step)), hit = new Set(), w = o.w || 66, c4 = elCol(el), ca = Math.cos(a), sa = Math.sin(a); let j = 0;
     for (let i = 1; i <= n; i++) later((o.delay || 0) + i * (o.spd || .03), () => {
       j = Math.max(-18, Math.min(18, j + rand(-9, 9))); const d = i * step, X = x + ca * d - sa * j, Y = y + (sa * d + ca * j) * .7;
-      const cd = addDecal(X, Y, 28 + rand(0, 12) + (o.big ? 16 : 0), i % 2 || el === 'physical' ? 'crack' : elDecal(el), 6 + rand(0, 2)); if (el !== 'physical') cd.col = c4[2];
+      const cd = addDecal(X, Y, 30 + rand(0, 10) + (o.big ? 16 : 0), 'crack', 6 + rand(0, 2)); cd.fis = 1; cd.rot = a + rand(-.15, .15); cd.col = el !== 'physical' ? c4[1] : '#ffd9a0';
       if (i % 2 === 0 || o.big) spike(X, Y, rand(34, 60) * (o.big ? 1.35 : 1), rand(12, 18), rand(-.3, .3), '#8a7a68', 'rock', .7, 0);
       if (i % 2 === 1) fx3Impact(X, Y, el, o.big ? .45 : .3, 4); if (i % 3 === 0) fx3Debris(X, Y, .4);
       for (const e of alive()) if (!hit.has(e) && Math.hypot(e.x - X, e.y - Y) < w / 2 + e.R) { hit.add(e); hitEnemy(e, raw, { el, skill: 1, kb: o.kb ?? .9, stun: o.stun ?? .25, ox: X - ca * 30, oy: Y - sa * 30, pen: o.pen, shred: o.shred }); if (!e.isBoss) e.vz = Math.max(e.vz || 0, o.lift ?? 300); }
@@ -21074,6 +21075,154 @@ function saGround(M) {
   const _bm = buildMap; buildMap = function () { const M = _bm.apply(this, arguments); try { saDecor(M); } catch (e) { console.warn('sanctum decor', e); } return M; };
   saLoad(); }
 
+// ================= v17: painted ground fissures · upgradable rank skills · passive skills · graded potions (auto-use, drops) · better leap =================
+// M3REG.art17 = { crack: 2×2 keyed fissure decals (512 px cells: 0,1 long fissures, 2 crater, 3 small crack), pots: 4×2 keyed potion icons (HP grades 0-3, SP grades 0-3), potMeta: [{x,y,w,h}] }
+
+// ---------- 1) painted fissures: cold rock layer always, element-tinted glowing core while hot ----------
+const CR = { ready: false, cold: [], glow: [], tint: new Map() };
+(function () {
+  const R = (window.M3REG || {}).art17; if (!R || !R.crack) return; const im = new Image();
+  im.onload = () => { try { const N = im.width / 2;
+    for (let i = 0; i < 4; i++) { const sx = (i % 2) * N, sy = (i >> 1) * N, a = document.createElement('canvas'); a.width = a.height = N; const g = a.getContext('2d'); g.drawImage(im, sx, sy, N, N, 0, 0, N, N);
+      const D = g.getImageData(0, 0, N, N), d = D.data, b = document.createElement('canvas'); b.width = b.height = N; const gb = b.getContext('2d'), B = gb.createImageData(N, N), e = B.data;
+      for (let p = 0; p < d.length; p += 4) { const r = d[p], gg = d[p + 1], bb = d[p + 2], L = (r * .3 + gg * .59 + bb * .11) / 255, hot = Math.max(0, Math.min(1, (L - .5) / .35));
+        e[p] = e[p + 1] = e[p + 2] = 255; e[p + 3] = d[p + 3] * hot;                                    // glow mask (white, tinted later)
+        const k = 1 - hot * .88; d[p] = r * k + 26 * (1 - k); d[p + 1] = gg * k + 16 * (1 - k); d[p + 2] = bb * k + 12 * (1 - k); }   // the cold crack: the light becomes a deep dark gap
+      g.putImageData(D, 0, 0); gb.putImageData(B, 0, 0); CR.cold[i] = a; CR.glow[i] = b; }
+    CR.ready = true; } catch (e) { console.warn('crack art', e); } };
+  im.src = R.crack;
+})();
+function crGlow(i, col) { const k = i + col; let c = CR.tint.get(k); if (c) return c; const s = CR.glow[i]; c = document.createElement('canvas'); c.width = c.height = s.width; const g = c.getContext('2d');
+  g.filter = 'blur(5px)'; g.drawImage(s, 0, 0); g.drawImage(s, 0, 0); g.filter = 'none'; g.drawImage(s, 0, 0); g.drawImage(s, 0, 0); g.globalCompositeOperation = 'source-in'; const gr = g.createRadialGradient(s.width / 2, s.width / 2, 0, s.width / 2, s.width / 2, s.width * .6); gr.addColorStop(0, '#fff6e0'); gr.addColorStop(.1, col); gr.addColorStop(1, col); g.fillStyle = gr; g.fillRect(0, 0, s.width, s.width);
+  if (CR.tint.size > 40) CR.tint.clear(); CR.tint.set(k, c); return c; }
+{ const _cd = drawCrackDecal; drawCrackDecal = function (g, d, a) {
+    if (!CR.ready) return _cd.apply(this, arguments);
+    const v = d.fis ? (Math.floor(d.seed) % 2) : 2 + (Math.floor(d.seed) % 2), w = d.fis ? d.r * 4.4 : d.r * 2.7, a0 = g.globalAlpha;
+    g.globalAlpha = a0 * .95; g.drawImage(CR.cold[v], -w / 2, -w / 2, w, w);
+    const col = d.col || '#ffd9a0', span = d.col ? 1.8 : .7, hot = Math.max(0, Math.min(1, (d.life - (d.max - span)) / span));
+    if (hot > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * hot * (.85 + .15 * Math.sin(G.time * 12 + d.seed)); const gl = crGlow(v, col); g.drawImage(gl, -w / 2, -w / 2, w, w);
+      g.drawImage(gl, -w / 2, -w / 2, w, w); g.globalAlpha *= .5; g.drawImage(gl, -w * .55, -w * .58, w * 1.1, w * 1.16); g.globalCompositeOperation = 'source-over'; }
+    g.globalAlpha = a0; }; }
+
+// ---------- 2) rank skills A–SSS level up to 5 (damage +12 %/lv, cooldown −4 %/lv) ----------
+const RK_COST = { A: 1, S: 2, SS: 2, SSS: 3 };
+const rkLv = d => Math.max(1, (S && S.rlv && S.rlv[d.id]) || 1), rkMul = d => 1 + (rkLv(d) - 1) * .12, rkCd = d => d.cd * (1 - (rkLv(d) - 1) * .04);
+window.rkUp = id => { const d = RSK[S.cls].find(x => x.id === id); if (!d || S.level < d.lv) return; S.rlv = S.rlv || {}; const lv = rkLv(d), c = RK_COST[d.rank];
+  if (lv >= 5) return toast('สกิลนี้อัปเต็มแล้ว'); if (S.skillPoints < c) return toast(`แต้มสกิลไม่พอ (ต้องใช้ ${c})`);
+  S.skillPoints -= c; S.rlv[id] = lv + 1; sfx('magic'); toast(`📘 ${d.name} ขั้น ${lv + 1}/5 · ดาเมจ +${Math.round((rkMul(d) - 1) * 100)}%`); saveGame(true); renderPanel(); };
+function rkUpHTML(d, lock) { if (lock) return ''; const lv = rkLv(d), c = RK_COST[d.rank], pips = Array.from({ length: 5 }, (_, k) => `<i class="${k < lv ? 'on' : ''}" style="width:18px"></i>`).join('');
+  return `<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><div class="lvpips" style="margin:0">${pips}</div><span class="m">ขั้น ${lv}/5</span>${lv < 5 ? `<button class="btn sm" ${S.skillPoints >= c ? '' : 'disabled'} onclick="rkUp('${d.id}')">อัปขั้น (${c} แต้ม)</button>` : '<span class="m" style="color:#ffd23a">ขั้นสูงสุด</span>'}</div>`; }
+{ const _ur = useRank; useRank = function (d) { const m0 = d.m, c0 = d.cd; d.m = m0 * rkMul(d); d.cd = rkCd(d); try { return _ur.apply(this, arguments); } finally { d.m = m0; d.cd = c0; } }; }
+
+// ---------- 3) passive skills: 4 per class (A Lv12 · S Lv25 · SS Lv38 · SSS Lv52), 5 levels each, paid with skill points ----------
+const PSV_LV = { A: 12, S: 25, SS: 38, SSS: 52 }, PSV_COST = { A: 1, S: 1, SS: 2, SSS: 2 };
+const PSV_LBL = { atk: 'ATK', def: 'DEF', hp: 'HP สูงสุด', sp: 'SP สูงสุด', critRate: 'โอกาสคริ', critDmg: 'ดาเมจคริ', atkSpeed: 'ความเร็วโจมตี', moveSpeed: 'ความเร็วเดิน', cdr: 'ลดคูลดาวน์', skillDmg: 'ดาเมจสกิล', elemDmg: 'ดาเมจธาตุ', armorPen: 'เจาะเกราะ', lifeSteal: 'ดูดเลือด', healBonus: 'การฟื้นฟู', shieldStr: 'พลังโล่', energyRegen: 'ฟื้นเกจอัลติ', costRed: 'ลด SP ที่ใช้', dodgeRate: 'หลบหลีก', bossDmg: 'ดาเมจต่อบอส' };
+const PSV = (() => { const R = ['A', 'S', 'SS', 'SSS'], mk = a => a.map(([n, fx, d], i) => ({ id: 'p' + i, idx: i, rank: R[i], lv: PSV_LV[R[i]], name: n, fx, desc: d }));
+  return {
+    greatsword: mk([['ใจเหล็กกล้า', { hp: 4 }, 'ร่างกายแกร่งดั่งเหล็ก'], ['แรงเหวี่ยงดาบใหญ่', { skillDmg: 4 }, 'ทุกการเหวี่ยงหนักหน่วงขึ้น'], ['เกราะนักรบ', { def: 5 }, 'ชุดเกราะที่ผ่านศึกมานับร้อย'], ['จิตวิญญาณราชันย์', { atk: 4, critDmg: 6 }, 'พลังของผู้เป็นราชันย์แห่งดาบ']]),
+    dual: mk([['ฝีเท้าเงา', { moveSpeed: 3, dodgeRate: 1 }, 'เคลื่อนไหวไร้เสียงดั่งเงา'], ['คมดาบคู่', { critRate: 2 }, 'คมดาบหาช่องโหว่ได้แม่นยำ'], ['ร่ายรำใบมีด', { atkSpeed: 4 }, 'ฟันต่อเนื่องไม่มีจังหวะหยุด'], ['จุดตายมรณะ', { critDmg: 10 }, 'ทุกคริติคอลคือการปลิดชีพ']]),
+    gunner: mk([['สายตาเหยี่ยว', { critRate: 2 }, 'เล็งเป้าคมดั่งเหยี่ยว'], ['บรรจุกระสุนไว', { atkSpeed: 4 }, 'รีโหลดเร็วกว่าใคร'], ['ดินปืนพิเศษ', { skillDmg: 5 }, 'ระเบิดแรงกว่ากระสุนธรรมดา'], ['มือปืนในตำนาน', { atk: 4, critDmg: 6 }, 'ชื่อที่ศัตรูได้ยินแล้วหวาดผวา']]),
+    mage: mk([['สมาธิเวท', { sp: 6, energyRegen: 3 }, 'จิตสงบ มานาเปี่ยมล้น'], ['ร่ายเวทเร็ว', { cdr: 2.5 }, 'ร่ายคาถาได้ไวขึ้น'], ['พลังธาตุ', { elemDmg: 5 }, 'ควบคุมธาตุได้ลึกซึ้งขึ้น'], ['มหาจอมเวท', { atk: 4, costRed: 3 }, 'บรรลุขั้นจอมเวทสูงสุด']]),
+    hammer: mk([['กายาศิลา', { hp: 5 }, 'ผิวกายแข็งดั่งหินผา'], ['แรงทุบมหาศาล', { skillDmg: 4 }, 'ทุบแต่ละครั้งสะเทือนแผ่นดิน'], ['ป้อมปราการ', { def: 6, shieldStr: 4 }, 'ยืนหยัดไม่มีวันล้ม'], ['ผู้ทลายภูผา', { atk: 4, bossDmg: 5 }, 'แม้ภูเขาก็ต้องแตกเป็นเสี่ยง']]),
+    spear: mk([['ช่วงแขนยาว', { atk: 3 }, 'ใช้ระยะหอกได้เต็มที่'], ['ปลายหอกเจาะเกราะ', { armorPen: 4 }, 'แทงทะลุเกราะทุกชนิด'], ['สายเลือดมังกร', { lifeSteal: 1 }, 'ดูดพลังชีวิตจากศัตรู'], ['จิตวิญญาณมังกร', { critRate: 2, critDmg: 8 }, 'วิญญาณมังกรสถิตในหอก']]),
+    fist: mk([['กำปั้นเหล็ก', { atk: 3 }, 'หมัดหนักดั่งเหล็กกล้า'], ['ลมปราณ', { sp: 5, energyRegen: 4 }, 'ควบคุมลมหายใจและพลังภายใน'], ['ฟุตเวิร์ค', { dodgeRate: 2, moveSpeed: 2 }, 'หลบหลีกด้วยการก้าวเท้า'], ['หมัดเทพสวรรค์', { critDmg: 10 }, 'หมัดที่เทพยังต้องยอมรับ']]),
+    healer: mk([['พรแห่งแสง', { healBonus: 6 }, 'แสงศักดิ์สิทธิ์ฟื้นฟูได้มากขึ้น'], ['โล่ศรัทธา', { def: 5, shieldStr: 5 }, 'ศรัทธาคือเกราะที่ไม่มีวันแตก'], ['ฟื้นฟูนิรันดร์', { hp: 4, lifeSteal: .5 }, 'พลังชีวิตไม่มีวันเหือดแห้ง'], ['เทพธิดาผู้พิทักษ์', { atk: 4, healBonus: 6 }, 'พรสูงสุดจากเทพธิดา']]) }; })();
+const psvLv = p => (S && S.psv && S.psv[p.id]) || 0, PSV_PCT = { atk: 1, def: 1, hp: 1, sp: 1 };
+window.psvSubs = function (pl, subs) { try { if (!pl || pl !== S || !S.psv) return; for (const p of PSV[S.cls] || []) { const L = psvLv(p); if (!L) continue; for (const k in p.fx) if (!PSV_PCT[k]) subs[k] = (subs[k] || 0) + p.fx[k] * L; } } catch (e) { } };
+function psvPct() { const o = { atk: 0, def: 0, hp: 0, sp: 0 }; if (!S || !S.psv) return o; for (const p of PSV[S.cls] || []) { const L = psvLv(p); for (const k in p.fx) if (PSV_PCT[k]) o[k] += p.fx[k] * L; } return o; }
+window.psvUp = id => { const p = (PSV[S.cls] || []).find(x => x.id === id); if (!p) return; if (S.level < p.lv) return toast(`ต้องการ Lv.${p.lv}`); S.psv = S.psv || {}; const L = psvLv(p), c = PSV_COST[p.rank];
+  if (L >= 5) return toast('สกิลนี้อัปเต็มแล้ว'); if (S.skillPoints < c) return toast(`แต้มสกิลไม่พอ (ต้องใช้ ${c})`);
+  S.skillPoints -= c; S.psv[id] = L + 1; recalc(); sfx('magic'); toast(`✨ ${p.name} ขั้น ${L + 1}/5`); saveGame(true); renderPanel(); };
+const psvTxt = (p, L) => Object.entries(p.fx).map(([k, v]) => `${PSV_LBL[k] || k} +${+(v * L).toFixed(1)}%`).join(' · ');
+function psvHTML() { const badge = r => `<span style="display:inline-block;min-width:30px;text-align:center;font-weight:900;font-size:12px;padding:1px 6px;border-radius:6px;background:${RANK[r].c}22;color:${RANK[r].c};border:1px solid ${RANK[r].c}">${r}</span>`;
+  return (PSV[S.cls] || []).map(p => { const L = psvLv(p), lock = S.level < p.lv, c = PSV_COST[p.rank], pips = Array.from({ length: 5 }, (_, k) => `<i class="${k < L ? 'on' : ''}" style="width:18px"></i>`).join('');
+    return `<div class="skrow" style="border-color:${RANK[p.rank].c}88;${lock ? 'opacity:.55' : ''}"><div class="ic" style="border-color:${RANK[p.rank].c}">${skillImg(S.cls, p.id, false, lock ? 'lock' : '')}</div><div class="tx">${badge(p.rank)} <b>${esc(p.name)}</b> <span class="m">[ติดตัว] ขั้น ${L}/5</span><div>${esc(p.desc)}</div>
+      <div class="m">ตอนนี้: ${L ? psvTxt(p, L) : '— ยังไม่ได้เรียน'}${L < 5 ? ` → ขั้นถัดไป: ${psvTxt(p, L + 1)}` : ''}</div><div class="m">${lock ? `<b style="color:#f87171">ปลดล็อก Lv.${p.lv}</b>` : `ใช้ ${c} แต้ม/ขั้น`}</div><div class="lvpips">${pips}</div></div>
+      <button class="btn sm" ${!lock && L < 5 && S.skillPoints >= c ? '' : 'disabled'} onclick="psvUp('${p.id}')">${L ? 'อัปขั้น' : 'เรียน'}</button></div>`; }).join(''); }
+
+// ---------- 4) potions: four grades each for HP / SP, quick-use grade, auto-drink grades, monster drops ----------
+const POT = { hp: [{ n: 'ยาแดงขวดเล็ก', p: .25 }, { n: 'ยาแดงขวดกลาง', p: .45 }, { n: 'ยาแดงขวดใหญ่', p: .7, auto: 1 }, { n: 'น้ำอมฤตโลหิต', p: 1, auto: 1 }],
+  sp: [{ n: 'ยาฟ้าขวดเล็ก', p: .3 }, { n: 'ยาฟ้าขวดกลาง', p: .55 }, { n: 'ยาฟ้าขวดใหญ่', p: .75, auto: 1 }, { n: 'น้ำอมฤตมานา', p: 1, auto: 1 }] };
+const POT_COL = ['#e5e7eb', '#60a5fa', '#c084fc', '#fbbf24'], POT_GR = ['ธรรมดา', 'ดี', 'หายาก', 'ตำนาน'];
+function potEnsure() { if (!S) return; if (!S.pots) { const dh = Object.getOwnPropertyDescriptor(S, 'hpPots'), ds = Object.getOwnPropertyDescriptor(S, 'spPots');
+    S.pots = { hp: [0, dh && 'value' in dh ? dh.value || 0 : 0, 0, 0], sp: [0, ds && 'value' in ds ? ds.value || 0 : 0, 0, 0] }; }
+  if (!S.potSel) S.potSel = { hp: 1, sp: 1 }; if (S.potAuto == null) S.potAuto = true;
+  for (const k of ['hp', 'sp']) { const key = k + 'Pots', d = Object.getOwnPropertyDescriptor(S, key); if (d && d.get) continue; if (d) delete S[key];
+    Object.defineProperty(S, key, { configurable: true, enumerable: false, get() { const p = S.pots[k]; return p[S.potSel[k]] > 0 ? p[S.potSel[k]] : p.reduce((a, b) => a + b, 0); },
+      set(v) { const p = S.pots[k], cur = p[S.potSel[k]] > 0 ? p[S.potSel[k]] : p.reduce((a, b) => a + b, 0), dv = Math.round(v - cur); if (!dv) return;
+        if (dv > 0) p[S.potSel[k]] += dv; else { let n = -dv; const ord = [S.potSel[k], 0, 1, 2, 3]; for (const g of ord) { const t = Math.min(n, p[g]); p[g] -= t; n -= t; if (!n) break; } } } }); } }
+function potPick(k) { potEnsure(); const p = S.pots[k], s = S.potSel[k]; if (p[s] > 0) return s; for (const g of [1, 0, 2, 3]) if (p[g] > 0) return g; return -1; }
+function potDrink(k, g, auto) { const D = POT[k][g], heal = 1 + (S.subStats.healBonus || 0) / 100; S.pots[k][g]--;
+  if (k === 'hp') { const v = Math.round(S.maxHp * D.p * heal); S.hp = Math.min(S.maxHp, S.hp + v); text(P.x, P.y - 130, (auto ? '🤖 ' : '') + '+' + fmt(v) + ' HP', '#6dff8a', 20); }
+  else { const v = Math.round(S.maxSp * D.p * heal); S.sp = Math.min(S.maxSp, S.sp + v); text(P.x, P.y - 130, (auto ? '🤖 ' : '') + '+' + fmt(v) + ' SP', '#6db8ff', 20); }
+  P.potCd[k] = 1; const col = k === 'hp' ? '#6dff8a' : '#6db8ff';
+  for (let i = 0; i < 14 + g * 6; i++) G.parts.push({ x: P.x + rand(-20, 20), y: P.y - rand(10, 90), vx: 0, vy: -rand(40, 90), life: .8, max: .8, col: g === 3 ? '#fde68a' : col, size: 3, glow: 1 });
+  if (g === 3 && typeof gRing === 'function') gRing(P.x, P.y, 10, 90, .5, '#fde68a', 6);
+  sfx('magic'); }
+usePot = function (k) { if (!P || P.potCd[k] > 0 || P.dead) return; potEnsure(); const g = potPick(k);
+  if (g < 0) return toast(k === 'hp' ? 'ไม่มียาฟื้น HP' : 'ไม่มียาฟื้น SP'); if (k === 'hp' ? S.hp >= S.maxHp : S.sp >= S.maxSp) return; potDrink(k, g); };
+window.potSel = (k, g) => { potEnsure(); S.potSel[k] = g; toast(`ปุ่มด่วน: ${POT[k][g].n}`); potHud(1); saveGame(true); renderPanel(); };
+window.potAutoT = () => { potEnsure(); S.potAuto = !S.potAuto; toast(S.potAuto ? '🤖 ใช้ยาเกรดหายาก/ตำนานอัตโนมัติ: เปิด' : '🤖 ใช้ยาอัตโนมัติ: ปิด'); saveGame(true); renderPanel(); };
+window.buyPot = (k, g) => { potEnsure(); const c = Math.round(BAL.potPrice() * [.5, 1][g]); if (S.gold < c) return toast('ทองไม่พอ'); S.gold -= c; S.pots[k][g] += 3; sfx('coin'); toast(`ซื้อ ${POT[k][g].n} x3`); saveGame(true); renderPanel(); };
+// auto: rare / legendary grades drink themselves when HP < 30 % (SP < 15 %)
+function potAutoTick(dt) { if (!S || !P || P.dead || G.state !== 'play' || !S.potAuto) return; potEnsure(); S._pat = Math.max(0, (S._pat || 0) - dt); if (S._pat > 0) return;
+  for (const [k, th] of [['hp', .3], ['sp', .15]]) { const cur = k === 'hp' ? S.hp / S.maxHp : S.sp / S.maxSp; if (cur >= th || P.potCd[k] > 0) continue;
+    const g = S.pots[k][2] > 0 ? 2 : S.pots[k][3] > 0 ? 3 : -1; if (g >= 0) { potDrink(k, g, 1); S._pat = 4; return; } } }
+{ const _tr = tickRankCd; tickRankCd = function (dt) { const r = _tr.apply(this, arguments); try { potAutoTick(dt); potHud(); } catch (e) { } return r; }; }
+// drops: grade rolled from the monster (elites / bosses roll higher)
+function potRoll(e) { const lvB = Math.min(.12, ((e && e.level) || 1) / 600), b = e && e.isBoss ? .35 : e && e.elite ? .12 : 0, r = Math.random();
+  return r < .03 + lvB * .3 + b * .4 ? 3 : r < .16 + lvB + b ? 2 : r < .55 ? 1 : 0; }
+function potParse(v) { const k = String(v).slice(0, 2) === 'sp' ? 'sp' : 'hp', g = parseInt(String(v).slice(2)); return [k, isNaN(g) ? potRoll(null) : g]; }
+{ const _cl = collectLoot; collectLoot = function (l, byPet) { if (l.type !== 'pot') return _cl.apply(this, arguments); potEnsure(); const fx = byPet ? G.pet : P, [k, g] = potParse(l.val); S.pots[k][g]++;
+    text(fx.x, fx.y - 80, `+1 ${POT[k][g].n}`, POT_COL[g], 13 + g); sfx('coin'); return true; };
+  const _dl = drawLoot; drawLoot = function (g, l, T) { if (l.type !== 'pot' || !PI.ready) return _dl.apply(this, arguments); const [k, gr] = potParse(l.val); if (l.val === 'hp' || l.val === 'sp') l.val = k + gr;
+    const y = l.y - l.z, bob = Math.sin(T * 3 + l.x) * 2, s = 30 + gr * 3; shadow(g, l.x, l.y, 9);
+    if (gr >= 2) { g.save(); g.globalCompositeOperation = 'lighter'; const gg = g.createRadialGradient(l.x, y - s * .5, 0, l.x, y - s * .5, s); gg.addColorStop(0, POT_COL[gr] + '88'); gg.addColorStop(1, POT_COL[gr] + '00'); g.fillStyle = gg; g.fillRect(l.x - s, y - s * 1.5, s * 2, s * 2); g.restore(); }
+    g.drawImage(PI.c[(k === 'sp' ? 4 : 0) + gr], l.x - s / 2, y - s + bob, s, s); }; }
+// painted potion icons
+const PI = { ready: false, c: [], url: [] };
+(function () { const R = (window.M3REG || {}).art17; if (!R || !R.pots) return; const im = new Image();
+  im.onload = () => { try { R.potMeta.forEach((m, i) => { const c = document.createElement('canvas'), N = 128; c.width = c.height = N; const g = c.getContext('2d'), k = Math.min(N / m.w, N / m.h) * .94;
+      g.drawImage(im, m.x, m.y, m.w, m.h, (N - m.w * k) / 2, (N - m.h * k) / 2, m.w * k, m.h * k); PI.c[i] = c; PI.url[i] = c.toDataURL(); }); PI.ready = true; potHud(1); } catch (e) { console.warn('pot icons', e); } };
+  im.src = R.pots; })();
+const potImg = (k, g, sz = 34) => PI.ready ? `<img src="${PI.url[(k === 'sp' ? 4 : 0) + g]}" style="width:${sz}px;height:${sz}px;vertical-align:middle">` : (k === 'hp' ? '❤️' : '🔷');
+function potHud(force) { if (!S || !PI.ready) return; potEnsure(); for (const [id, k] of [['bHp', 'hp'], ['bMp', 'sp']]) { const b = document.getElementById(id); if (!b) continue; const g = Math.max(0, potPick(k)), key = k + g;
+    if (!force && b.dataset.pk === key) continue; b.dataset.pk = key; let im = b.querySelector('img.pot17');
+    if (!im) { im = document.createElement('img'); im.className = 'pot17'; b.prepend(im); for (const n of [...b.childNodes]) if (n.nodeType === 3) n.textContent = ''; b.querySelectorAll('.gi,svg').forEach(e => e.style.display = 'none'); }
+    im.src = PI.url[(k === 'sp' ? 4 : 0) + g]; } }
+function potBoxHTML() { potEnsure(); const cell = (k, g) => { const n = S.pots[k][g], on = S.potSel[k] === g;
+    return `<button onclick="potSel('${k}',${g})" style="flex:1;min-width:64px;padding:4px 2px;border-radius:10px;background:${on ? '#3a2a0a' : '#1a1622'};border:2px solid ${on ? '#ffd23a' : POT_COL[g] + '66'};color:#eee;font:600 11px 'Noto Sans Thai',sans-serif;opacity:${n ? 1 : .5}">${potImg(k, g, 38)}<div style="color:${POT_COL[g]}">${POT[k][g].n}</div><div>ฟื้น ${Math.round(POT[k][g].p * 100)}% · x${n}</div>${POT[k][g].auto ? '<div style="color:#7dff9a">🤖 อัตโนมัติ</div>' : ''}${on ? '<div style="color:#ffd23a">★ ปุ่มด่วน</div>' : ''}</button>`; };
+  return `<div class="info-box" style="margin-bottom:8px"><b style="color:var(--gold)">🧪 ยาฟื้นฟู</b> <span class="m" style="font-size:11px">แตะเพื่อเลือกขวดที่ใช้กับปุ่มด่วน · เกรดหายาก/ตำนานดรอปจากมอนสเตอร์ และดื่มเองอัตโนมัติเมื่อ HP ต่ำกว่า 30% / SP ต่ำกว่า 15%</span>
+    <div style="display:flex;gap:4px;margin-top:6px">${[0, 1, 2, 3].map(g => cell('hp', g)).join('')}</div><div style="display:flex;gap:4px;margin-top:4px">${[0, 1, 2, 3].map(g => cell('sp', g)).join('')}</div>
+    <button class="btn sm" style="margin-top:6px" onclick="potAutoT()">${S.potAuto ? '🤖 ดื่มอัตโนมัติ: เปิด' : '🤖 ดื่มอัตโนมัติ: ปิด'}</button></div>`; }
+{ const _rp = renderPanel; renderPanel = function () { const r = _rp.apply(this, arguments);
+    try { if (curPanel === 'inv') { const b = document.querySelector('#panel .pbody') || document.querySelector('.pbody'); if (b && !b.querySelector('.pot17box')) { const d = document.createElement('div'); d.className = 'pot17box'; d.innerHTML = potBoxHTML(); b.prepend(d); } }
+      if (curPanel === 'shop' && shopTab === 'pot') { potEnsure(); for (const k of ['hp', 'sp']) { const bt = document.querySelector(`button[onclick="buy('${k}')"]`), row = bt && bt.closest('.row'); if (!row) continue;
+          row.outerHTML = [0, 1].map(g => `<div class="row"><div>${potImg(k, g, 36)}</div><div class="k"><b>${POT[k][g].n} x3</b><div style="font-size:12px;color:#a99a80">ฟื้น ${Math.round(POT[k][g].p * 100)}% ${k.toUpperCase()} · มีอยู่ ${S.pots[k][g]}</div></div><div class="stat-v">${Math.round(BAL.potPrice() * [.5, 1][g])} G</div><button class="btn sm" onclick="buyPot('${k}',${g})">ซื้อ</button></div>`).join('')
+            + `<div class="row" style="opacity:.8"><div>${potImg(k, 2, 36)}${potImg(k, 3, 36)}</div><div class="k"><b>${POT[k][2].n} / ${POT[k][3].n}</b><div style="font-size:12px;color:#a99a80">ดรอปจากมอนสเตอร์เท่านั้น · ดื่มเองอัตโนมัติ · มีอยู่ ${S.pots[k][2]} / ${S.pots[k][3]}</div></div></div>`; } } } catch (e) { console.warn('pot panel', e); }
+    return r; }; }
+{ const _rc = recalc; recalc = function (fill) { const r = _rc.apply(this, arguments);
+    try { potEnsure(); if (!S._sp17) { S._sp17 = 1; S.skillPoints += Math.max(0, S.level - 1); }
+      const q = psvPct(); if (q.atk) S.atk = Math.round(S.atk * (1 + q.atk / 100)); if (q.def) S.def = Math.round(S.def * (1 + q.def / 100));
+      if (q.hp) { S.maxHp = Math.round(S.maxHp * (1 + q.hp / 100)); if (fill) S.hp = S.maxHp; } if (q.sp) { S.maxSp = Math.round(S.maxSp * (1 + q.sp / 100)); if (fill) S.sp = S.maxSp; }
+      S.hp = Math.min(S.hp, S.maxHp); S.sp = Math.min(S.sp, S.maxSp); } catch (e) { console.warn('v17 recalc', e); } return r; }; }
+
+// ---------- 5) leap onto an enemy: crouch, rise, hang, fast dive, heavy landing; target marker and after-images ----------
+function leapPos(l, k) { const C = .14, u = k < C ? 0 : (k - C) / (1 - C), hx = u <= 0 ? 0 : sstep(Math.min(1, u / .86)), H = l.H || (l.H = 62 + Math.min(46, Math.hypot(l.tx - l.sx, l.ty - l.sy) * .14));
+  const nx = l.sx + (l.tx - l.sx) * hx, ny = l.sy + (l.ty - l.sy) * hx; if (canStand(nx, ny, P_R)) { P.x = nx; P.y = ny; }
+  P.z = u <= 0 ? 0 : u < .46 ? H * (1 - Math.pow(1 - u / .46, 2.2)) : H * (1 - Math.pow((u - .46) / .54, 2.4));
+  if (k < C) { P.sqz = 1 - Math.sin(k / C * Math.PI) * .12; }
+  else if (!l.up) { l.up = 1; sfx('swing'); for (let i = 0; i < 10; i++) fp({ x: P.x + rand(-16, 16), y: P.y + rand(-6, 6), z: 2, vx: rand(-110, 110), vy: rand(-30, 30), vz: rand(20, 90), tex: 'smoke', ramp: ground(), a: .5, size: rand(18, 30), grow: 1.4, life: .55, drag: 2.6 }); gRing(P.x, P.y, 10, 70, .3, '#ffffff', 3); }
+  if (u > .46 && P.rig && (l.gh = (l.gh || 0) + 1) % 2 === 0) P.rig.ghosts.push({ x: P.x, y: P.y, z: P.z, face: P.face, J: P.rig.J, life: .2 }); }
+function leapFX(l) { if (!l) return; const R = 56; gRing(l.tx, l.ty, R, R * .25, l.dur, '#ffffff', 3); try { const d = addDecal(l.tx, l.ty, R * .9, 'glyph', l.dur + .1); d.col = '#ffffff'; } catch (e) { } }
+function leapLand() { const x = P.x, y = P.y; P.sqz = 1; G.hitStop = Math.max(G.hitStop || 0, .05); shake(9); camPunch(.05);
+  gRing(x, y, 14, 170, .42, '#ffffff', 9); gRing(x, y, 10, 110, .3, '#ffe9b0', 5); fx3Ground(x, y, 1.6);
+  const c = addDecal(x, y, 62, 'crack', 7); c.col = '#ffd9a0';
+  for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; fp({ x: x + Math.cos(a) * 24, y: y + Math.sin(a) * 12, z: 4, vx: Math.cos(a) * rand(180, 300), vy: Math.sin(a) * rand(90, 150), vz: rand(10, 60), tex: 'smoke', ramp: ground(), a: .55, size: rand(26, 44), grow: 1.7, life: rand(.6, 1), drag: 2.4 }); } }
+// the leap uses the mocap jump-and-plunge clips where the class has one
+{ const LF = { greatsword: ['gs_leapplunge', .4, 1.25], hammer: ['gs_leapplunge', .4, 1.25], spear: ['gs_leapplunge', .4, 1.25], dual: ['Power_Spin_Jump', .5, 1.75], fist: ['fi_knee', .45, 1.65] };
+  const _tg = m3dTarget; m3dTarget = function (m, rig, st, dt) { const D = m.def; if (D && !D._v17) { D._v17 = 1; for (const c in LF) if (m.clips[LF[c][0]] && D === (M3D_DEF[c] || {})) { D.flow = Object.assign({}, D.flow, { leap: LF[c] }); } } return _tg.apply(this, arguments); }; }
+
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
 // D.two (both arms hold the stance). The stance is the class's guard frame (D.stance or D.idle).
@@ -22218,7 +22367,7 @@ function st2ExitTile(n) { const [w, h] = stageDims(n), r = mulberry(hashStr('st2
   const _ke = killEnemy; killEnemy = function (e) { const r = _ke.apply(this, arguments);
     const s = G.st2; if (e && e.mini && s && !s.mbDead) { s.mbDead = true; const last = G.respawn[G.respawn.length - 1]; if (last && last.id === e.type) G.respawn.pop();
       st2Rec(s.n).mb = 1; bigMsg('หัวหน้าเขตพ่ายแพ้!', e.name); sfx('boom'); G.hitStop = Math.max(G.hitStop, .08); shake(10);
-      dropLoot(e.x, e.y, 'item', genGear(e.level, Math.random() < .25 ? 'epic' : 'rare')); dropLoot(e.x, e.y, 'pot', 'hp'); dropLoot(e.x, e.y, 'pot', 'sp');
+      dropLoot(e.x, e.y, 'item', genGear(e.level, Math.random() < .25 ? 'epic' : 'rare')); dropLoot(e.x, e.y, 'pot', 'hp' + potRoll(e)); dropLoot(e.x, e.y, 'pot', 'sp' + potRoll(e));
       st2Check(); }
     return r; };
   // ---- world drawing: seal stones + the mini-boss aura (ground layer, before the billboards)
