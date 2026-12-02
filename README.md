@@ -2,6 +2,8 @@
 
 **เล่นได้ที่ / Play at: https://ritter111.github.io/Czenonai/**
 
+**ทดลองลุคใหม่ v29 (ฉาก 3D) / Try the v29 3D look: https://ritter111.github.io/Czenonai/v29/**
+
 เกมแอ็กชัน RPG สำหรับเล่นกับเพื่อน ๆ บนเบราว์เซอร์ (มือถือแนวนอนหรือคอมพิวเตอร์)
 
 ---
