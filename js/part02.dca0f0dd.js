@@ -6711,7 +6711,8 @@ const RARITY_RANK = {
     common: 1,
     rare: 2,
     epic: 3,
-    legendary: 4
+    legendary: 4,
+    mythic: 5.5
 };
 function computeGearScore(item) {
     const rarityWeight = RARITY_RANK[item.rarity] * 1000;
@@ -17857,7 +17858,7 @@ function m3eRenderTile(m, e, T, st, ts, vx = 0, vy = 0) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.uniform1i(U.uTex, 0);
   gl.uniformMatrix4fv(U.uJ, false, m.mats); gl.uniform1f(U.uYaw, st.yaw); gl.uniform1f(U.uEl, M3E.el); gl.uniform1f(U.uScale, M3E.sc); gl.uniform2f(U.uOff, 0, M3E.off);
   gl.uniform3fv(U.uPal, m.pal); gl.uniform1f(U.uAlpha, 1);
-  const fr = e.freezeTimer > 0; gl.uniform3f(U.uTint, fr ? .75 : 1, fr ? .92 : 1, fr ? 1.15 : 1);
+  const fr = e.freezeTimer > 0; if (e.gold17) { const p = .5 + .5 * Math.sin(T * 5); gl.uniform3f(U.uTint, 1.55 + p * .25, 1.25 + p * .2, .42); } else gl.uniform3f(U.uTint, fr ? .75 : 1, fr ? .92 : 1, fr ? 1.15 : 1);
   gl.uniform1f(U.uFlash, e.hitFlash > 0 ? Math.min(.6, e.hitFlash * 4) : 0);
   if (M3E.ol) { gl.cullFace(gl.FRONT); gl.uniform1f(U.uOut, (D.ol ?? .012) / Math.max(.6, m.hN)); gl.uniform1f(U.uOutPass, 1); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0); }
   gl.cullFace(gl.BACK); gl.uniform1f(U.uOut, 0); gl.uniform1f(U.uOutPass, 0); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
@@ -21222,6 +21223,186 @@ function leapLand() { const x = P.x, y = P.y; P.sqz = 1; G.hitStop = Math.max(G.
 // the leap uses the mocap jump-and-plunge clips where the class has one
 { const LF = { greatsword: ['gs_leapplunge', .4, 1.25], hammer: ['gs_leapplunge', .4, 1.25], spear: ['gs_leapplunge', .4, 1.25], dual: ['Power_Spin_Jump', .5, 1.75], fist: ['fi_knee', .45, 1.65] };
   const _tg = m3dTarget; m3dTarget = function (m, rig, st, dt) { const D = m.def; if (D && !D._v17) { D._v17 = 1; for (const c in LF) if (m.clips[LF[c][0]] && D === (M3D_DEF[c] || {})) { D.flow = Object.assign({}, D.flow, { leap: LF[c] }); } } return _tg.apply(this, arguments); }; }
+
+// ================= v18: mythic (red) gear tier · treasure chests · golden monsters · fishing · farming · cooking · crafting =================
+// M3REG.art18 = { items: 4×4 keyed icon sheet (fish 0-3, crops 4-7, dishes 8-11, golden core 12, blood crystal 13, seed pouch 14, rod 15),
+//                 props: 4×4 keyed prop sheet (chests 0-3, farm plot stages 4-7, cauldron 8, anvil 9, dock 10, sign 11, bobber 12, splash 13, coins 14, sparkle 15), meta: [{x,y,w,h}] }
+
+// ---------- 1) mythic tier: red frame, above legendary, crafted only ----------
+RARITY.mythic = { label: 'Mythic', thLabel: 'เทพ', color: '#ff4040', border: '#b91c1c', bg: 'rgba(185, 28, 28, 0.28)', mult: 3.5 };
+if (!RARITY_ORDER.includes('mythic')) RARITY_ORDER.push('mythic');
+RIDX.mythic = 3; RCOL.mythic = '#ff4040';
+try { ITM.GP.mythic = [.3, .34, .24, .12]; ITM.CNT.mythic = [0, 0, .4, .6]; ITM.MAXSUB.mythic = 5; } catch (e) { console.warn('mythic', e); }
+// mythic gear = a legendary piece raised to the red tier: main stats x3.5/2.6, one more sub-stat slot
+{ const _gg = genGear; genGear = function (level, rarity, slot) { if (rarity !== 'mythic') return _gg.apply(this, arguments); const it = _gg.call(this, level, 'legendary', slot), k = 3.5 / 2.6;
+    for (const f of ['atk', 'def', 'hp', 'sp', 'atkSpeedPct', 'moveSpeedPct', 'critPct', 'critDmgPct']) if (typeof it[f] === 'number') it[f] = Math.round(it[f] * k * 10) / 10; if (it.beltEffect && it.beltEffect.chancePct) it.beltEffect.chancePct = Math.round(it.beltEffect.chancePct * k * 10) / 10;
+    it.rarity = 'mythic'; it.name = it.name + ' · เทพ'; try { itmRollSubs(it); } catch (e) { } return it; }; }
+{ const st = document.createElement('style'); st.textContent = `.es.q-mythic{--rc:#ff3030}.iic.r-mythic{filter:drop-shadow(0 0 6px #ff2a2a) saturate(1.2);animation:iicg 1.1s ease-in-out infinite alternate}
+.es.an.q-mythic::before,.icard .ihd .es.q-mythic::before,.es.big.q-mythic::before{content:"";position:absolute;inset:-45%;background:conic-gradient(from 0deg,transparent 0 40%,#ff3b3b 50%,transparent 60% 100%);animation:spin 2.2s linear infinite;opacity:.8;z-index:-1}
+.lf18 .row{display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px solid #ffffff14}.lf18 .row .k{flex:1}.lf18 .ic18{width:40px;height:40px;object-fit:contain;flex:none}
+.lf18 .ings{display:flex;flex-wrap:wrap;gap:4px}.lf18 .ing{display:flex;align-items:center;gap:3px;background:#1a1622;border:1px solid #ffffff22;border-radius:8px;padding:2px 6px;font-size:12px}.lf18 .ing img{width:22px;height:22px}
+.lf18 .ing.no{border-color:#f8717188;color:#f87171}.lf18 h4{margin:10px 0 4px;color:#ffd23a}
+#fish18{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+#fish18 .box{width:min(92vw,420px);background:linear-gradient(#1b2a3a,#0e1620);border:2px solid #7dd3fc;border-radius:16px;padding:14px;text-align:center;color:#e6f4ff;font-family:'Noto Sans Thai',sans-serif}
+#fish18 .bar{position:relative;height:34px;margin:14px 0;border-radius:17px;background:#0b2233;border:2px solid #38bdf8;overflow:hidden}
+#fish18 .zone{position:absolute;top:0;bottom:0;background:linear-gradient(#4ade80,#16a34a);opacity:.85}#fish18 .nd{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 8px #fff}
+#fish18 .pips{display:flex;gap:6px;justify-content:center;margin:6px 0}#fish18 .pips i{width:16px;height:16px;border-radius:50%;background:#334;display:inline-block}#fish18 .pips i.ok{background:#4ade80}#fish18 .pips i.bad{background:#f87171}
+#fish18 button{font:800 18px 'Noto Sans Thai',sans-serif;padding:10px 30px;border-radius:14px;border:2px solid #fde68a;background:linear-gradient(#f59e0b,#b45309);color:#fff}`; document.head.appendChild(st); }
+
+// ---------- 2) ingredients / dishes / icons ----------
+const ING = {
+  fish0: { n: 'ปลาเงินตัวเล็ก', i: 0, g: 0 }, fish1: { n: 'ปลาเทราต์น้ำเงิน', i: 1, g: 1 }, fish2: { n: 'ปลาคาร์ปสายรุ้ง', i: 2, g: 2 }, fish3: { n: 'ปลาทองในตำนาน', i: 3, g: 3 },
+  crop0: { n: 'ข้าวสาลี', i: 4, g: 0 }, crop1: { n: 'แครอท', i: 5, g: 1 }, crop2: { n: 'เบอร์รี่แดง', i: 6, g: 2 }, crop3: { n: 'ฟักทองทองคำ', i: 7, g: 3 },
+  dish0: { n: 'ปลาย่างเลมอน', i: 8, g: 1 }, dish1: { n: 'ซุปทะเลร้อน', i: 9, g: 1 }, dish2: { n: 'พายเบอร์รี่', i: 10, g: 2 }, dish3: { n: 'งานเลี้ยงทองคำ', i: 11, g: 3 },
+  gcore: { n: 'แก่นทองคำ', i: 12, g: 3 }, bcry: { n: 'ผลึกโลหิตเทพ', i: 13, g: 4 } };
+const ING_EMO = { fish0: '🐟', fish1: '🐟', fish2: '🐠', fish3: '🐡', crop0: '🌾', crop1: '🥕', crop2: '🍒', crop3: '🎃', dish0: '🍽️', dish1: '🍲', dish2: '🥧', dish3: '🍱', gcore: '🟡', bcry: '🔴' };
+const GCOL = ['#e5e7eb', '#60a5fa', '#c084fc', '#fbbf24', '#ff4040'];
+FOOD.push({ id: 'd18_0', n: 'ปลาย่างเลมอน', ic: '🍽️', d: 'ATK +15%', atk: .15, cook: 'dish0', dur: 900 }, { id: 'd18_1', n: 'ซุปทะเลร้อน', ic: '🍲', d: 'DEF +20% · HP สูงสุด +15%', def: .2, hp: .15, cook: 'dish1', dur: 900 },
+  { id: 'd18_2', n: 'พายเบอร์รี่', ic: '🥧', d: 'EXP +35% · ทอง +15%', exp: .35, gold: .15, cook: 'dish2', dur: 900 }, { id: 'd18_3', n: 'งานเลี้ยงทองคำ', ic: '🍱', d: 'ATK +18% · DEF +18% · EXP +25% · ทอง +25%', atk: .18, def: .18, exp: .25, gold: .25, cook: 'dish3', dur: 1500 });
+const A18 = { ready: false, ic: [], url: [], pr: [] };
+(function () { const R = (window.M3REG || {}).art18; if (!R) return; let n = 0; const done = () => { if (++n === 2) { A18.ready = true; try { if (curPanel === 'life') renderPanel(); } catch (e) { } } };
+  const a = new Image(); a.onload = () => { const N = a.width / 4; for (let i = 0; i < 16; i++) { const c = document.createElement('canvas'); c.width = c.height = 96; c.getContext('2d').drawImage(a, (i % 4) * N, (i >> 2) * N, N, N, 0, 0, 96, 96); A18.ic[i] = c; A18.url[i] = c.toDataURL(); } done(); }; a.src = R.items;
+  const b = new Image(); b.onload = () => { R.meta.forEach((m, i) => { const c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.getContext('2d').drawImage(b, m.x, m.y, m.w, m.h, 0, 0, m.w, m.h); A18.pr[i] = c; }); done(); }; b.src = R.props; })();
+const ingImg = (k, sz = 26) => A18.ready && ING[k] ? `<img src="${A18.url[ING[k].i]}" style="width:${sz}px;height:${sz}px;vertical-align:middle">` : `<span style="font-size:${sz * .8}px">${ING_EMO[k] || '❔'}</span>`;
+function l18() { if (!S) return {}; if (!S.ing) S.ing = {}; if (!S.farm) S.farm = Array.from({ length: 6 }, () => null); if (!S.seeds) S.seeds = [2, 0, 0, 0]; return S.ing; }
+const ingN = k => (l18()[k] || 0), ingAdd = (k, n = 1) => { l18(); S.ing[k] = Math.max(0, (S.ing[k] || 0) + n); };
+const ingTxt = k => `<span style="color:${GCOL[ING[k].g]}">${ING[k].n}</span>`;
+
+// ---------- 3) treasure chests + golden monsters ----------
+const OBJ18 = [];   // world objects of the current map: {k:'chest'|'fish'|'farm'|'pot'|'anvil', x, y, ...}
+function chestLoot(gold) { const lv = S.level, out = [];
+  const g = Math.round((gold ? 1800 : 260) + lv * (gold ? 160 : 30) * (1 + Math.random())); S.gold += g; out.push(`💰 ${fmt(g)} G`);
+  const p = (gold ? 2 : 0) + (Math.random() < .35 ? 1 : 0), k = Math.random() < .6 ? 'hp' : 'sp'; potEnsure(); S.pots[k][Math.min(3, p)]++; out.push(POT[k][Math.min(3, p)].n);
+  const mk = gold ? (Math.random() < .5 ? 'st3' : 'st2') : (Math.random() < .6 ? 'st1' : 'st2'), mn = gold ? 2 + randi(0, 2) : 1 + randi(0, 2); try { itmMigrate(); S.mats[mk] = (S.mats[mk] || 0) + mn; out.push(`${ITM.MATS[mk].n} x${mn}`); } catch (e) { }
+  if (gold) { ingAdd('gcore', 1); out.push(ING.gcore.n); }
+  if (Math.random() < (gold ? .9 : .3)) { const r = gold ? (Math.random() < .3 ? 'legendary' : 'epic') : (Math.random() < .25 ? 'epic' : 'rare'); const it = genGear(lv, r); if (S.bag.length < bagCap()) { S.bag.push(it); out.push(`<span style="color:${RARITY[r].color}">${esc(it.name)}</span>`); } }
+  return out; }
+function openChest(o) { if (o.open) return; o.open = 1; o.t = 0; sfx(o.gold ? 'lvl' : 'coin'); shake(o.gold ? 5 : 2);
+  for (let i = 0; i < (o.gold ? 28 : 14); i++) fp({ x: o.x + rand(-10, 10), y: o.y, z: 30, vx: rand(-90, 90), vy: rand(-40, 40), vz: rand(160, 340), tex: i % 3 ? 'star' : 'soft', ramp: ['#ffffff', '#fde68a', '#f59e0b'], add: 1, size: rand(8, 16), life: rand(.5, 1), grav: 420, drag: .6 });
+  if (o.gold) gRing(o.x, o.y, 10, 120, .5, '#fde68a', 6);
+  const got = chestLoot(o.gold); toast(`${o.gold ? '🏆 หีบทองคำ' : '📦 หีบสมบัติ'}: ${got.join(' · ')}`); saveGame(true); }
+function goldenize(e) { e.gold17 = 1; e.maxHp = Math.round(e.maxHp * 4); e.hp = e.maxHp; e.def = Math.round((e.def || 0) * 1.4); e.speed = (e.speed || 60) * 1.3; e.k = (e.k || 1) * 1.15;
+  e.gold = Math.round((e.gold || 10) * 25); e.exp = Math.round((e.exp || 10) * 6); e.name = '✦ ' + e.name + 'ทองคำ'; }
+function goldenDrops(e) { ingAdd('gcore', 1 + (Math.random() < .5 ? 1 : 0) + (e.isBoss ? 1 : 0)); const k = Math.random() < .6 ? 'hp' : 'sp';
+  dropLoot(e.x, e.y, 'pot', k + (Math.random() < .35 ? 3 : 2)); dropLoot(e.x, e.y, 'pot', (k === 'hp' ? 'sp' : 'hp') + 2);
+  dropLoot(e.x, e.y, 'item', genGear(e.level || S.level, Math.random() < .35 ? 'legendary' : 'epic'));
+  for (let i = 0; i < 30; i++) fp({ x: e.x, y: e.y, z: 40, vx: rand(-200, 200), vy: rand(-90, 90), vz: rand(180, 420), tex: 'star', ramp: ['#ffffff', '#fde68a', '#f59e0b'], add: 1, size: rand(10, 18), life: rand(.6, 1.2), grav: 500, drag: .5 });
+  gRing(e.x, e.y, 10, 160, .5, '#fde68a', 8); text(e.x, e.y - 150, `✦ แก่นทองคำ! +${fmt(e.gold)} G`, '#fde68a', 20); sfx('lvl'); }
+{ const _ke = killEnemy; killEnemy = function (e) { const r = _ke.apply(this, arguments); try { if (e.gold17) goldenDrops(e); else if (e.isBoss && Math.random() < .3) { ingAdd('gcore', 1); text(e.x, e.y - 170, '+1 แก่นทองคำ', '#fde68a', 16); } } catch (x) { console.warn('gold drop', x); } return r; }; }
+
+// ---------- 4) map objects: chests in the field; fishing spot, farm, cauldron and anvil in town ----------
+function free18(M, x, y, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const tx = x + dx, ty = y + dy; if (tx < 1 || ty < 1 || tx >= M.w - 1 || ty >= M.h - 1 || M.t[ty * M.w + tx] !== 0) return false; } return true; }
+function place18(M) { OBJ18.length = 0; l18(); const T = TILE, R = mulberry(hashStr(M.id) + 4242 + (Date.now() / 60000 | 0)), near = (x, y, d) => OBJ18.some(o => Math.hypot(o.x - x, o.y - y) < d) || (M.npcs || []).some(n => Math.hypot(n.x - x, n.y - y) < d) || (M.def.start && Math.hypot(M.def.start[0] * T - x, M.def.start[1] * T - y) < d);
+  if (M.id === 'town') {
+    const st = M.def.start || [24, 22];
+    // fishing: the floor tile next to water closest to the square
+    let best = null, bd = 1e9; for (let y = 2; y < M.h - 2; y++) for (let x = 2; x < M.w - 2; x++) { const i = y * M.w + x; if (M.t[i] !== 0) continue; const wn = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => M.t[(y + b) * M.w + x + a] === 3); if (!wn) continue; const d = Math.hypot(x - st[0], y - st[1]); if (d < bd) { bd = d; best = [x, y, wn]; } }
+    if (best) OBJ18.push({ k: 'fish', x: best[0] * T + 24 + best[2][0] * 18, y: best[1] * T + 24 + best[2][1] * 14, wx: (best[0] + best[2][0]) * T + 24, wy: (best[1] + best[2][1]) * T + 24 });
+    // farm: 3×2 plots on an open patch away from the square
+    let fb = null; bd = 1e9; for (let y = 4; y < M.h - 6; y++) for (let x = 4; x < M.w - 8; x++) { if (!free18(M, x + 2, y + 1, 2) || !free18(M, x + 4, y + 1, 2)) continue; const cx = (x + 3) * T, cy = (y + 1) * T; if (near(cx, cy, 150)) continue; const d = Math.hypot(x + 3 - st[0] - 8, y + 1 - st[1] - 5); if (d < bd) { bd = d; fb = [x, y]; } }
+    if (fb) { for (let i = 0; i < 6; i++) OBJ18.push({ k: 'farm', i, x: (fb[0] + 1 + (i % 3) * 2) * T + 24, y: (fb[1] + (i / 3 | 0) * 1.6) * T + 30 });
+      OBJ18.push({ k: 'pot', x: (fb[0] + 7.4) * T, y: (fb[1] + .6) * T + 30 }); }
+    const sm = (M.npcs || []).find(n => n.id === 'smith'); if (sm) { for (const [dx, dy] of [[90, 30], [-90, 30], [0, 80], [90, -40]]) { const x = sm.x + dx, y = sm.y + dy, tx = x / T | 0, ty = y / T | 0; if (free18(M, tx, ty, 0) && !near(x, y, 60)) { OBJ18.push({ k: 'anvil', x, y }); break; } } }
+    return; }
+  if (M.def.safe || M.def.tower) return;
+  const n = 1 + (R() < .55 ? 1 : 0) + (R() < .2 ? 1 : 0);
+  for (let k = 0, tries = 0; k < n && tries < 600; tries++) { const x = 3 + (R() * (M.w - 6) | 0), y = 3 + (R() * (M.h - 6) | 0); if (!free18(M, x, y, 1)) continue; const px = x * T + 24, py = y * T + 30; if (near(px, py, 260)) continue; OBJ18.push({ k: 'chest', x: px, y: py, gold: R() < .14 }); k++; }
+}
+{ const _lm = loadMap; loadMap = function () { const r = _lm.apply(this, arguments);
+    try { place18(MAP); if (!MAP.def.safe && !MAP.def.tower && Math.random() < .14) { const c = G.enemies.filter(e => !e.isBoss); if (c.length) { const e = c[Math.random() * c.length | 0]; goldenize(e); later(1.2, () => { if (G.enemies.includes(e) && e.hp > 0) toast('✦ มอนสเตอร์ทองคำปรากฏตัว! ล่าให้ได้ก่อนมันหนี'); }); } } } catch (e) { console.warn('place18', e); } return r; }; }
+// interaction through the talk button
+{ const _nn = nearNPC; nearNPC = function () { const n = _nn.apply(this, arguments); if (n || !P) return n; let best = null, bd = 76;
+    for (const o of OBJ18) { if (o.k === 'chest' && o.open) continue; const d = Math.hypot(P.x - o.x, P.y - o.y); if (d < bd) { bd = d; best = o; } }
+    if (!best) return null; const L = { chest: [best.gold ? '🏆 เปิดหีบทองคำ' : '📦 เปิดหีบสมบัติ', '📦'], fish: ['🎣 ตกปลา', '🎣'], farm: ['🌱 แปลงเพาะปลูก', '🌱'], pot: ['🍳 ทำอาหาร', '🍳'], anvil: ['⚒️ โต๊ะคราฟต์', '⚒️'] }[best.k];
+    return { id: 'o18_' + best.k, name: L[0], face: L[1], x: best.x, y: best.y, o: best }; }; }
+NPC_TALK.o18_chest = n => openChest(n.o);
+NPC_TALK.o18_fish = () => fishStart();
+NPC_TALK.o18_farm = () => { life18 = 'farm'; openPanel('life'); };
+NPC_TALK.o18_pot = () => { life18 = 'cook'; openPanel('life'); };
+NPC_TALK.o18_anvil = () => { life18 = 'craft'; openPanel('life'); };
+// drawing (ground layer, under characters)
+function draw18(g, T) { if (!A18.ready || !MAP) return;
+  for (const o of OBJ18) { at(g, o.x, o.y);
+    const spr = (i, h, x = o.x, y = o.y, al = 1) => { const c = A18.pr[i]; if (!c) return; const s = h / c.height; g.globalAlpha = al; g.drawImage(c, x - c.width * s / 2, y - c.height * s * .88, c.width * s, c.height * s); g.globalAlpha = 1; };
+    if (o.k === 'chest') { if (o.open) { o.t = (o.t || 0) + G.rdt; const a = Math.max(0, 1 - Math.max(0, o.t - 6) / 2); if (a <= 0) continue; spr(o.gold ? 3 : 1, o.gold ? 64 : 54, o.x, o.y, a); }
+      else { const b = Math.sin(T * 3 + o.x) * 2; if (o.gold) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(o.x, o.y - 20, 0, o.x, o.y - 20, 70); gr.addColorStop(0, 'rgba(253,230,138,.5)'); gr.addColorStop(1, 'rgba(253,230,138,0)'); g.fillStyle = gr; g.fillRect(o.x - 70, o.y - 90, 140, 140); g.restore(); }
+        spr(o.gold ? 2 : 0, o.gold ? 60 : 50, o.x, o.y + b * .2); } }
+    else if (o.k === 'farm') { const p = S.farm[o.i], st = p ? farmStage(p) : -1; spr(st < 0 ? 4 : 4 + Math.min(3, st), 50); if (st >= 3) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 + .3 * Math.sin(T * 4 + o.i); g.drawImage(A18.pr[15], o.x - 14, o.y - 64, 28, 28); g.restore(); } }
+    else if (o.k === 'fish') { spr(10, 46, o.wx, o.wy + 10); spr(11, 58, o.x + 30, o.y - 4); if (FS && FS.on) spr(12, 22, o.wx + 4, o.wy + 4 + Math.sin(T * 6) * 3); }
+    else if (o.k === 'pot') spr(8, 70); else if (o.k === 'anvil') spr(9, 58); } }
+{ const _df = drawFeats; drawFeats = function (g, T) { const r = _df.apply(this, arguments); try { draw18(g, T); } catch (e) { } return r; }; }
+// golden monster shimmer
+{ const _ue = updateEnemies; updateEnemies = function (dt) { const r = _ue.apply(this, arguments); try { for (const e of G.enemies) if (e.gold17 && e.hp > 0 && Math.random() < dt * 14) fp({ x: e.x + rand(-e.R, e.R), y: e.y + rand(-8, 8), z: rand(10, e.R * 2.4), vz: rand(30, 80), tex: 'star', ramp: ['#ffffff', '#fde68a'], add: 1, size: rand(8, 14), life: rand(.4, .8), flick: 1 }); } catch (x) { } return r; }; }
+
+{ const src = (typeof m3eRenderTile === 'function') && 1; }
+// ---------- 5) fishing mini-game ----------
+let FS = null;
+function fishStart() { if (FS && FS.on) return; l18(); const r = Math.random(), g = r < .04 + S.level / 2000 ? 3 : r < .18 ? 2 : r < .5 ? 1 : 0;
+  FS = { on: 1, g, hit: 0, miss: 0, u: 0, dir: 1, sp: [1.0, 1.35, 1.7, 2.1][g], w: [.3, .24, .18, .13][g], z: .35 + Math.random() * .3, wait: 1 + Math.random() * 1.5 };
+  G.paused = true; const d = document.createElement('div'); d.id = 'fish18';
+  d.innerHTML = `<div class="box"><div style="font-weight:800;font-size:18px">🎣 ตกปลา</div><div id="f18msg" style="margin-top:4px">รอปลากินเบ็ด...</div><div class="bar"><div class="zone" id="f18z"></div><div class="nd" id="f18n"></div></div><div class="pips" id="f18p"></div><button id="f18b">ดึง!</button><div style="margin-top:8px"><span style="cursor:pointer;color:#9ca3af" id="f18x">ยกเลิก</span></div></div>`;
+  document.body.appendChild(d); $('f18b').onpointerdown = e => { e.preventDefault(); fishPull(); }; $('f18x').onclick = () => fishEnd(); fishDraw(); let last = performance.now();
+  const loop = now => { if (!FS || !FS.on) return; const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (FS.wait > 0) { FS.wait -= dt; if (FS.wait <= 0) { $('f18msg').innerHTML = `<b style="color:${GCOL[FS.g]}">ปลากินเบ็ดแล้ว!</b> กด "ดึง!" ตอนเข็มอยู่ในแถบเขียว (ต้องโดน 3 ครั้ง)`; sfx('ui'); } }
+    else { FS.u += FS.dir * FS.sp * dt; if (FS.u > 1) { FS.u = 1; FS.dir = -1; } if (FS.u < 0) { FS.u = 0; FS.dir = 1; } }
+    fishDraw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+function fishDraw() { if (!FS) return; const z = $('f18z'), n = $('f18n'), p = $('f18p'); if (!z) return; z.style.left = (FS.z - FS.w / 2) * 100 + '%'; z.style.width = FS.w * 100 + '%'; n.style.left = FS.u * 100 + '%';
+  p.innerHTML = [0, 1, 2].map(i => `<i class="${i < FS.hit ? 'ok' : ''}"></i>`).join('') + ' ' + [0, 1].map(i => `<i class="${i < FS.miss ? 'bad' : ''}"></i>`).join(''); }
+function fishPull() { if (!FS || !FS.on || FS.wait > 0) return; const ok = Math.abs(FS.u - FS.z) <= FS.w / 2;
+  if (ok) { FS.hit++; sfx('coin'); FS.z = .2 + Math.random() * .6; FS.sp *= 1.12; } else { FS.miss++; sfx('swing'); }
+  if (FS.hit >= 3) { const k = 'fish' + FS.g; ingAdd(k, 1); $('f18msg').innerHTML = `ได้ ${ingImg(k, 40)} <b style="color:${GCOL[FS.g]}">${ING[k].n}</b>!`; FS.on = 0; fishDraw(); saveGame(true); setTimeout(fishEnd, 1300); return; }
+  if (FS.miss >= 2) { $('f18msg').innerHTML = 'ปลาหลุดไปแล้ว... ลองใหม่นะ'; FS.on = 0; fishDraw(); setTimeout(fishEnd, 1100); return; }
+  fishDraw(); }
+function fishEnd() { const d = $('fish18'); if (d) d.remove(); FS = null; G.paused = !$('dlgWrap').classList.contains('hidden') || !$('panelWrap').classList.contains('hidden'); }
+
+// ---------- 6) farming (real time), cooking, crafting ----------
+const CROP = [{ n: 'ข้าวสาลี', min: 5, seed: 40 }, { n: 'แครอท', min: 10, seed: 120 }, { n: 'เบอร์รี่แดง', min: 20, seed: 300 }, { n: 'ฟักทองทองคำ', min: 60, seed: 0, gem: 5 }];
+const farmStage = p => { const u = (Date.now() - p.t0) / (CROP[p.c].min * 60000); return u >= 1 ? 3 : u >= .6 ? 2 : u >= .2 ? 1 : 0; };
+const farmLeft = p => Math.max(0, CROP[p.c].min * 60000 - (Date.now() - p.t0));
+window.farmBuy = c => { l18(); const C = CROP[c]; if (C.gem) { if (S.gems < C.gem) return toast('อัญมณีไม่พอ'); S.gems -= C.gem; } else { if (S.gold < C.seed) return toast('ทองไม่พอ'); S.gold -= C.seed; } S.seeds[c] = (S.seeds[c] || 0) + 1; sfx('coin'); saveGame(true); renderPanel(); };
+window.farmPlant = (i, c) => { l18(); if (S.farm[i] || !(S.seeds[c] > 0)) return; S.seeds[c]--; S.farm[i] = { c, t0: Date.now() }; sfx('ui'); saveGame(true); renderPanel(); };
+window.farmHarvest = i => { l18(); const p = S.farm[i]; if (!p || farmStage(p) < 3) return; const n = 2 + randi(0, 2) + (p.c === 3 ? -1 : 0); ingAdd('crop' + p.c, n); if (Math.random() < .35) S.seeds[p.c] = (S.seeds[p.c] || 0) + 1;
+  S.farm[i] = null; sfx('coin'); toast(`🌾 เก็บเกี่ยว ${CROP[p.c].n} x${n}`); saveGame(true); renderPanel(); };
+const RECIPE = [
+  { out: 'dish0', need: { fish0: 2, crop0: 1 }, t: 'cook' }, { out: 'dish1', need: { fish1: 1, crop1: 2 }, t: 'cook' }, { out: 'dish2', need: { crop2: 3, crop0: 2 }, t: 'cook' }, { out: 'dish3', need: { fish3: 1, crop3: 1, fish2: 1 }, t: 'cook' },
+  { out: 'pot:hp2', need: { crop2: 3, fish1: 1 }, t: 'craft', n: 'ยาแดงขวดใหญ่ x2' }, { out: 'pot:sp2', need: { crop1: 3, fish1: 1 }, t: 'craft', n: 'ยาฟ้าขวดใหญ่ x2' },
+  { out: 'pot:hp3', need: { crop3: 1, crop2: 2, gcore: 1 }, t: 'craft', n: 'น้ำอมฤตโลหิต x2' }, { out: 'pot:sp3', need: { fish3: 1, crop1: 2, gcore: 1 }, t: 'craft', n: 'น้ำอมฤตมานา x2' },
+  { out: 'bcry', need: { gcore: 3 }, mats: { st3: 5 }, gold: 20000, t: 'craft' }];
+const hasNeed = r => Object.entries(r.need).every(([k, v]) => ingN(k) >= v) && Object.entries(r.mats || {}).every(([k, v]) => ((S.mats || {})[k] || 0) >= v) && S.gold >= (r.gold || 0);
+window.doRecipe = i => { const r = RECIPE[i]; l18(); try { itmMigrate(); } catch (e) { } if (!hasNeed(r)) return toast('วัตถุดิบไม่พอ');
+  for (const [k, v] of Object.entries(r.need)) ingAdd(k, -v); for (const [k, v] of Object.entries(r.mats || {})) S.mats[k] -= v; S.gold -= r.gold || 0;
+  if (r.out.startsWith('pot:')) { const [k, g] = [r.out.slice(4, 6), +r.out[6]]; potEnsure(); S.pots[k][g] += 2; } else ingAdd(r.out, 1);
+  sfx('magic'); toast(`✨ ได้ ${r.n || ING[r.out].n}`); saveGame(true); renderPanel(); };
+window.eatDish = k => { if (!(ingN(k) > 0)) return; const f = FOOD.find(x => x.cook === k); ingAdd(k, -1); S.food = { id: f.id, t: f.dur }; S.hp = S.maxHp; S.sp = S.maxSp; recalc(); try { daily('food'); } catch (e) { }
+  toast(`${f.ic} ทาน${f.n} — ${f.d} (${f.dur / 60 | 0} นาที)`); sfx('lvl'); renderPanel(); };
+// mythic forge: a legendary item + blood crystal + reinforcement crystals + gold
+const MYTH = { bcry: 1, st2: 20, gold: 50000 };
+window.forgeMythic = idx => { const it = S.bag[idx]; if (!it || it.rarity !== 'legendary') return; try { itmMigrate(); } catch (e) { }
+  if (ingN('bcry') < MYTH.bcry || (S.mats.st2 || 0) < MYTH.st2 || S.gold < MYTH.gold) return toast('วัตถุดิบไม่พอ');
+  ingAdd('bcry', -MYTH.bcry); S.mats.st2 -= MYTH.st2; S.gold -= MYTH.gold;
+  const nw = genGear(Math.max(it.level, S.level), 'mythic', it.slot); nw.plus = it.plus || 0; nw.stars = it.stars || 0; if (it.set != null) nw.set = it.set; if (it.el) nw.el = it.el;
+  S.bag[idx] = nw; sfx('lvl'); shake(6); toast(`🔴 หลอมสำเร็จ! ได้ <span style="color:#ff4040">${esc(nw.name)}</span> [เทพ]`); saveGame(true); renderPanel(); };
+let life18 = 'farm';
+function life18HTML() { l18(); try { itmMigrate(); } catch (e) { } const tab = (k, t) => `<button class="${life18 === k ? 'on' : ''}" onclick="life18='${k}';renderPanel()">${t}</button>`;
+  const need = r => `<div class="ings">${Object.entries(r.need).map(([k, v]) => `<span class="ing ${ingN(k) < v ? 'no' : ''}">${ingImg(k, 22)}${ING[k].n} ${ingN(k)}/${v}</span>`).join('')}${Object.entries(r.mats || {}).map(([k, v]) => `<span class="ing ${((S.mats || {})[k] || 0) < v ? 'no' : ''}">${ITM.MATS[k].n} ${(S.mats || {})[k] || 0}/${v}</span>`).join('')}${r.gold ? `<span class="ing ${S.gold < r.gold ? 'no' : ''}">💰 ${fmt(r.gold)}</span>` : ''}</div>`;
+  let b = '';
+  if (life18 === 'farm') {
+    b = `<h4>🌱 แปลงเพาะปลูก (เวลาจริง — ปิดเกมไว้ก็ยังโต)</h4>` + S.farm.map((p, i) => { if (!p) return `<div class="row"><div class="k">แปลงที่ ${i + 1} · ว่าง</div>${CROP.map((c, j) => `<button class="btn sm" ${S.seeds[j] > 0 ? '' : 'disabled'} onclick="farmPlant(${i},${j})">ปลูก${c.n} (${S.seeds[j] || 0})</button>`).join('')}</div>`;
+      const st = farmStage(p), L = farmLeft(p); return `<div class="row">${ingImg('crop' + p.c, 36)}<div class="k">แปลงที่ ${i + 1} · <b>${CROP[p.c].n}</b><div class="m">${st >= 3 ? '<b style="color:#7dff9a">พร้อมเก็บเกี่ยว!</b>' : `อีก ${Math.ceil(L / 60000)} นาที`}</div></div><button class="btn sm" ${st >= 3 ? '' : 'disabled'} onclick="farmHarvest(${i})">เก็บเกี่ยว</button></div>`; }).join('')
+      + `<h4>🛒 เมล็ดพันธุ์</h4>` + CROP.map((c, j) => `<div class="row">${ingImg('crop' + j, 36)}<div class="k"><b>เมล็ด${c.n}</b><div class="m">โต ${c.min} นาที · มีอยู่ ${S.seeds[j] || 0}</div></div><button class="btn sm" onclick="farmBuy(${j})">${c.gem ? '💎 ' + c.gem : fmt(c.seed) + ' G'}</button></div>`).join('');
+  } else if (life18 === 'cook') {
+    b = `<h4>🍳 ทำอาหาร</h4>` + RECIPE.map((r, i) => r.t !== 'cook' ? '' : `<div class="row">${ingImg(r.out, 40)}<div class="k"><b>${ING[r.out].n}</b> <span class="m">${FOOD.find(f => f.cook === r.out).d}</span>${need(r)}</div><button class="btn sm" ${hasNeed(r) ? '' : 'disabled'} onclick="doRecipe(${i})">ทำ</button></div>`).join('')
+      + `<h4>🍽️ อาหารในกระเป๋า</h4>` + [0, 1, 2, 3].map(j => { const k = 'dish' + j, f = FOOD.find(x => x.cook === k); return `<div class="row">${ingImg(k, 36)}<div class="k"><b>${f.n}</b> x${ingN(k)}<div class="m">${f.d} · ${f.dur / 60 | 0} นาที</div></div><button class="btn sm" ${ingN(k) ? '' : 'disabled'} onclick="eatDish('${k}')">กิน</button></div>`; }).join('');
+  } else if (life18 === 'craft') {
+    b = `<h4>⚒️ คราฟต์</h4>` + RECIPE.map((r, i) => r.t !== 'craft' ? '' : `<div class="row">${r.out.startsWith('pot:') ? potImg(r.out.slice(4, 6), +r.out[6], 40) : ingImg(r.out, 40)}<div class="k"><b>${r.n || ING[r.out].n}</b>${need(r)}</div><button class="btn sm" ${hasNeed(r) ? '' : 'disabled'} onclick="doRecipe(${i})">คราฟต์</button></div>`).join('')
+      + `<h4 style="color:#ff5050">🔴 หลอมอุปกรณ์เทพ (กรอบแดง)</h4><div class="m" style="font-size:12px">ใช้อุปกรณ์ระดับตำนาน 1 ชิ้น + ${ING.bcry.n} ${MYTH.bcry} + ผลึกเสริมพลัง ${MYTH.st2} + ${fmt(MYTH.gold)} G → อุปกรณ์ระดับเทพช่องเดิม (พลัง x3.5 ออฟชั่นรองสูงสุด 5) คงค่าตีบวก/ดาว/เซ็ต · แก่นทองคำได้จากมอนสเตอร์ทองคำ หีบทองคำ และบอส</div>
+      <div class="ings" style="margin:4px 0"><span class="ing ${ingN('bcry') < MYTH.bcry ? 'no' : ''}">${ingImg('bcry', 22)}${ING.bcry.n} ${ingN('bcry')}/${MYTH.bcry}</span><span class="ing ${(S.mats.st2 || 0) < MYTH.st2 ? 'no' : ''}">${ITM.MATS.st2.n} ${S.mats.st2 || 0}/${MYTH.st2}</span><span class="ing ${S.gold < MYTH.gold ? 'no' : ''}">💰 ${fmt(MYTH.gold)}</span></div>`
+      + (S.bag.map((it, i) => [it, i]).filter(([it]) => it.rarity === 'legendary').map(([it, i]) => `<div class="row"><div>${itemIcon(it)}</div><div class="k"><b style="color:#fbbf24">${esc(it.name)}</b><div class="m">${SLOT_TH[it.slot] || it.slot} · Lv.${it.level}${it.plus ? ' · +' + it.plus : ''}</div></div><button class="btn sm red" onclick="forgeMythic(${i})">หลอมเป็นเทพ</button></div>`).join('') || '<div class="m">ยังไม่มีอุปกรณ์ระดับตำนานในกระเป๋า (ถอดออกจากตัวก่อนถ้าใส่อยู่)</div>');
+  } else {
+    b = `<h4>🎒 วัตถุดิบ</h4><div class="ings">${Object.keys(ING).map(k => `<span class="ing">${ingImg(k, 26)}${ingTxt(k)} x${ingN(k)}</span>`).join('')}</div>`;
+  }
+  return head('🏡 ชีวิตในหมู่บ้าน', `<div class="tabs">${tab('farm', '🌱 ฟาร์ม')}${tab('cook', '🍳 ทำอาหาร')}${tab('craft', '⚒️ คราฟต์')}${tab('bag', '🎒 วัตถุดิบ')}</div>`) + `<div class="pbody lf18">${b}</div>`; }
+{ const _rp = renderPanel; renderPanel = function () { if (curPanel === 'life') { $('panel').innerHTML = life18HTML(); return; } return _rp.apply(this, arguments); }; }
 
 // ================= MOVEMENT FEEL: walk/run by stick strength, weapon carried while moving, weapon weight =================
 // D.weight 0..1 (how heavy the weapon is), D.carry 0..1 (how strongly the arms hold the weapon stance while moving),
