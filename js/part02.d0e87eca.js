@@ -20945,6 +20945,40 @@ function cs12() {
       fp({ x: px, y: py, z: 26, vx: c * 220, vy: s * 120, tex: 'slashA', ramp: WR, add: 1, a: .55, size: rand(48, 64), grow: .5, life: rand(.22, .34), rot: ang - Math.PI / 4 + (i % 2 ? Math.PI : 0), drag: 2 });
       if (i % 2 === 0) fp({ x: px, y: py, z: 8, tex: 'swirl', ramp: WR, add: 1, a: .35, size: 50, grow: 1.6, life: .3, vr: i % 4 ? 12 : -12 }); } }; }
 
+// ---- v15: monster breaths and shots redone — particle breaths (fire / lava / poison / water / soul / gaze), painted orbs with trails, and spit / orb volleys for more map monsters ----
+{ const BR = { fire: { t: 'flame', r: ['#fff7c2', '#ffc04a', '#ff6a1a', '#b3240c', '#3a120a'], s: [20, 40], sm: '#3b2a26' }, lava: { t: 'flame', r: ['#ffe9a0', '#ff9a2e', '#e2400f', '#7a1608', '#2a0a06'], s: [24, 46], sm: '#2a1512', ember: 1 },
+    poison: { t: 'smoke', r: ['#eaffb0', '#a3e635', '#4d9a1a', '#234a12'], s: [24, 44], add: 0, a: .6, bub: '#bef264' }, spores: { t: 'smoke', r: ['#f5d0fe', '#c084fc', '#7e3fb8', '#3b1d5a'], s: [22, 40], add: 0, a: .55, bub: '#e9d5ff' },
+    hydro: { t: 'drop', r: ['#f0fdff', '#7dd3fc', '#0ea5e9', '#075985'], s: [12, 22], st: 1, mist: '#bae6fd' }, soulbone: { t: 'flame', r: ['#f0fdff', '#a5f3fc', '#38bdf8', '#3b3f8f', '#141433'], s: [20, 40], sm: '#1e1b3a' },
+    gaze: { t: 'streak', r: ['#f0fff4', '#86efac', '#22c55e'], s: [18, 30], st: 1, bub: '#bbf7d0' }, ice: { t: 'shard', r: ['#ffffff', '#cffafe', '#67e8f9', '#0e7490'], s: [10, 20], mist: '#e0f2fe' }, dark: { t: 'smoke', r: ['#e9d5ff', '#a855f7', '#581c87', '#1e0b36'], s: [22, 42], add: 1, a: .7, bub: '#d8b4fe' } };
+  const _br = XVFX.drawBreathConeFx; XVFX.drawBreathConeFx = function (ctx, o) {
+    const B = BR[o.kind] || BR.fire; if (!FX3.init || !FX3.tex[B.t]) return _br.apply(this, arguments);
+    const u = 1 - o.life / o.maxLife, L = o.length, c = Math.cos(o.angle), s = Math.sin(o.angle), n = FX3.budget < 0 ? 3 : 8; if (u > .86) return;
+    if (!o._st) { o._st = 1; fp({ x: o.x, y: o.y, z: 6, tex: 'soft', ramp: [B.r[0], B.r[1]], add: 1, a: .9, size: 70, grow: 1.2, life: .24 }); }
+    if (Math.random() < .7) fp({ x: o.x + c * L * .2, y: o.y + s * L * .2, vx: c * L * 1.6, vy: s * L * 1.6, tex: 'soft', ramp: [B.r[0], B.r[1], B.r[2]], add: 1, a: .6, size: 34, grow: 3, life: .32, drag: 1.4 });
+    for (let i = 0; i < n; i++) { const a = o.angle + rand(-1, 1) * o.spread * .85, v = L / rand(.34, .5), ca = Math.cos(a), sa = Math.sin(a);
+      fp({ x: o.x + c * 8, y: o.y + s * 8, vx: ca * v, vy: sa * v, vz: rand(-10, 30), tex: B.t, stretch: B.st || 0, ramp: B.r, add: B.add ?? 1, a: B.a ?? .95, size: rand(B.s[0], B.s[1]) * .9, grow: 2.4, life: rand(.32, .48), rot: B.st ? a : rand(0, TAU), vr: rand(-2, 2), drag: 1.1 }); }
+    if (B.sm && Math.random() < .5) { const a = o.angle + rand(-1, 1) * o.spread; fp({ x: o.x + Math.cos(a) * L * .6, y: o.y + Math.sin(a) * L * .6, vz: rand(30, 70), tex: 'smoke', ramp: [B.sm, B.sm], a: .28, size: rand(26, 40), grow: 1.6, life: rand(.6, 1), drag: 1.5 }); }
+    if (B.mist && Math.random() < .6) { const a = o.angle + rand(-1, 1) * o.spread; fp({ x: o.x + Math.cos(a) * L * .7, y: o.y + Math.sin(a) * L * .7, vz: rand(10, 40), tex: 'smoke', ramp: [B.mist, B.mist], a: .22, size: rand(24, 40), grow: 1.5, life: rand(.5, .8), drag: 1.5 }); }
+    if ((B.bub || B.ember) && Math.random() < .8) { const a = o.angle + rand(-1, 1) * o.spread, v = L / rand(.5, .8), col = B.bub || '#ffb347'; fp({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(20, 120), tex: B.ember ? 'soft' : 'star', ramp: ['#ffffff', col], add: 1, size: rand(5, 10), life: rand(.5, .9), grav: B.ember ? 260 : 60, drag: 1.2, flick: 1 }); }
+  };
+  // shots: glowing painted orb, spinning halo, particle trail
+  const _ep = drawEProj; drawEProj = function (g, p) {
+    if (p.arrow || !FX3.init || !FX3.tex.swirl || !FX3.tex.soft) return _ep.apply(this, arguments); const col = p.col || '#ffffff', r = p.r || 9, T = G.time || 0;
+    g.save(); g.translate(p.x, p.y - 40); g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = .75; g.drawImage(tinted('soft', col), -r * 3.4, -r * 3.4, r * 6.8, r * 6.8);
+    g.save(); g.rotate(T * 9 + (p._ph ??= Math.random() * 6)); g.globalAlpha = .9; g.drawImage(tinted('swirl', col), -r * 2.3, -r * 2.3, r * 4.6, r * 4.6); g.restore();
+    g.globalAlpha = 1; g.drawImage(tinted('soft', '#ffffff'), -r * 1.25, -r * 1.25, r * 2.5, r * 2.5); g.restore();
+    if (FX3.budget > -4) { fp({ x: p.x + rand(-3, 3), y: p.y + rand(-3, 3), z: 40, vx: -p.vx * .12, vy: -p.vy * .12, tex: 'soft', ramp: ['#ffffff', col, col], add: 1, a: .7, size: r * 2.6, grow: -1.4, life: .26 });
+      if (Math.random() < .35) fp({ x: p.x, y: p.y, z: 40, vx: rand(-40, 40), vy: rand(-20, 20), vz: rand(-30, 40), tex: 'star', ramp: ['#ffffff', col], add: 1, size: rand(6, 11), life: rand(.25, .45), flick: 1 }); } };
+  // more map monsters spit / throw something every second attack
+  const SPIT = { demonfrog: ['poison', '#a3e635', 1, 230], ghost: ['dark', '#c4b5fd', 1, 210], kraken: [null, '#60a5fa', 3, 220], vampire: [null, '#f43f5e', 2, 260], fireworm: ['fire', '#fb923c', 1, 240], hellbike: [null, '#f97316', 2, 280],
+    shadowfiend: ['dark', '#a855f7', 1, 240], puppet: [null, '#f472b6', 2, 230], scorpion: ['poison', '#bef264', 1, 270], mimic: [null, '#fde047', 3, 220], icefiend: ['ice', '#67e8f9', 2, 250], mummy: [null, '#e7d7a8', 1, 220] };
+  const _ma = monsterAttack; monsterAttack = function (e) { const r = _ma.apply(this, arguments);
+    try { const Sp = SPIT[e.type]; if (!Sp || e.isBoss || (e._atkN = (e._atkN || 0) + 1) % 2) return r; const a = Math.atan2(P.y - e.y, P.x - e.x), hy = e.y - (e.R || 30) * .7;
+      if (Sp[0]) G.vfx.breaths.push({ x: e.x + Math.cos(a) * 16, y: hy, angle: a, length: 96, spread: .42, life: .34, maxLife: .34, kind: Sp[0] });
+      for (let i = 0; i < Sp[2]; i++) { const b = a + (i - (Sp[2] - 1) / 2) * .26; G.eprojs.push({ x: e.x, y: e.y, vx: Math.cos(b) * Sp[3], vy: Math.sin(b) * Sp[3], r: 9, dmg: e.atk * (.7 / Math.sqrt(Sp[2])), life: 1.6, col: Sp[1] }); } } catch (x) { }
+    return r; }; }
+
 // ================= SANCTUM / TRIAL TOWER ART (Tripo, 2026-12-02): painted rune pillars, statues, braziers, crystals, arches + flagstone / rune tiles / lava / obsidian =================
 // M3REG.sanctum_art = { img: 4×4 keyed prop atlas (256 px cells), meta: [{x,y,w,h,bx,by}], tex: 2×2 seamless 512 px textures (flagstone, rune tiles, lava, obsidian) }
 const SA = { ready: false, loading: false, S: [] };
