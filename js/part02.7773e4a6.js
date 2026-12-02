@@ -6011,6 +6011,14 @@ function createStarterWeapon(classKey) {
             name: 'เซปเตอร์ไม้ฝึกหัด',
             atk: 11
         },
+        darkreaper: {
+            name: 'เคียวไม้ฝึกหัด',
+            atk: 13
+        },
+        summoner: {
+            name: 'คัมภีร์ผ้าฝึกหัด',
+            atk: 11
+        },
         hammer: {
             name: 'ค้อนไม้หนัก',
             atk: 15
@@ -6040,7 +6048,9 @@ function createStarterArmor(classKey) {
         lancer: 'เกราะอกทหารหอก',
         hammer: 'เกราะแผ่นเหล็กหยาบ',
         brawler: 'ชุดฝึกมวยผ้าดิบ',
-        cleric: 'ชุดผ้าแม่ชีฝึกหัด'
+        cleric: 'ชุดผ้าแม่ชีฝึกหัด',
+        darkreaper: 'ชุดหนังผู้ฝึกเคียว',
+        summoner: 'ชุดคลุมผ้าฝึกหัด'
     };
     return {
         id: 'starter-a',
@@ -6243,7 +6253,7 @@ function recalcStats(p, fill = false) {
     p.subStats = subs;
     const rawMaxHp = 80 + p.stats.con * 10 + p.level * 18 + gearHp;
     const rawMaxSp = 40 + p.stats.int * 7 + p.level * 6;
-    const statAtkScale = p.classKey === 'cleric' ? p.stats.int * 1.6 + p.stats.str * 1.1 : p.classKey === 'mage' ? p.stats.int * 2.55 + p.stats.str * 0.4 : cls.ranged ? p.stats.dex * 1.9 + p.stats.str * 1.1 : p.classKey === 'lancer' ? p.stats.str * 1.85 + p.stats.dex * 0.9 : p.classKey === 'hammer' ? p.stats.str * 2.4 + p.stats.con * 0.55 : p.stats.str * 2.25;
+    const statAtkScale = p.classKey === 'summoner' ? p.stats.int * 2.3 + p.stats.str * 0.5 : p.classKey === 'cleric' ? p.stats.int * 1.6 + p.stats.str * 1.1 : p.classKey === 'mage' ? p.stats.int * 2.55 + p.stats.str * 0.4 : cls.ranged ? p.stats.dex * 1.9 + p.stats.str * 1.1 : p.classKey === 'lancer' ? p.stats.str * 1.85 + p.stats.dex * 0.9 : p.classKey === 'hammer' ? p.stats.str * 2.4 + p.stats.con * 0.55 : p.stats.str * 2.25;
     const rawAtk = Math.round(6 + statAtkScale + gearAtk);
     const rawDef = Math.round(3 + p.stats.con * 1.15 + p.level * 0.9 + gearDef);
     p.maxHp = Math.round(rawMaxHp * traits.hpMult);
@@ -10006,7 +10016,9 @@ const ATK_SPEED = {
     lancer: 0.92,
     hammer: 1.24,
     brawler: 0.72,
-    cleric: 1.0
+    cleric: 1.0,
+    darkreaper: 1.0,
+    summoner: 0.96
 };
 const FX_PALETTE = {
     slayer: [
@@ -13238,7 +13250,7 @@ function render() {
   if (activePet()) list.push({ y: G.pet.y, k: 6 });
   if (MAP.decor) for (const dd of MAP.decor) list.push({ y: dd.y, k: 8, dd });
   if (G.vill && MAP.def.id === 'town') { for (const v of G.vill) list.push({ y: v.y, k: 9, v }); for (const rp of G.ranch) list.push({ y: rp.y, k: 10, rp }); }
-  if (G.actors) for (const ac of G.actors) list.push({ y: ac.y, k: 11, ac });
+  if (G.actors) for (const ac of G.actors) list.push({ y: ac.y, k: 11, ac }); if (window.SUM19) for (const sm of SUM19.list) list.push({ y: sm.y, k: 19, sm });
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
     if (it.k === 20) { relDraw(g, it, T); continue; } if (it.k === 21) { relDeco(g, it, T); continue; }
@@ -13254,6 +13266,7 @@ function render() {
     else if (it.k === 8) { const dd = it.dd; at(g, dd.k === 'fenceH' ? (dd.x0 + dd.x1) / 2 : dd.x, dd.y); g.globalAlpha = 1; drawDecor(g, dd, T); }
     else if (it.k === 9) { at(g, it.v.x, it.v.y); g.globalAlpha = 1; drawVillager(g, it.v, T); }
     else if (it.k === 10) { const rp = it.rp; at(g, rp.x, rp.y); g.globalAlpha = 1; g.save(); g.translate(rp.x, rp.y - 10); g.scale(.8, .8); window.PET_LBL = 1.75; try { XSP.drawPetSprite(g, 0, 0, rp.pet, G.time, false, rp.face || 1); } catch (e) { } window.PET_LBL = 1; g.restore(); }
+    else if (it.k === 19) { at(g, it.sm.x, it.sm.y); g.globalAlpha = 1; SUM19.draw(g, it.sm, T); }
     else if (it.k === 11) { at(g, it.ac.x, it.ac.y); g.globalAlpha = 1; drawActor(g, it.ac, T); }
     else if (it.k === 6) { at(g, G.pet.x, G.pet.y); { const rk = petRankOf(activePet()), rc = RANK[rk].c, ri = PET_RANKS.indexOf(rk); if (ri > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .25 + ri * .1 + Math.sin(T * 4) * .08; g.strokeStyle = rc; g.lineWidth = 2; g.beginPath(); g.ellipse(G.pet.x, G.pet.y, 11 + ri * 1.6, 4 + ri * .55, 0, 0, TAU); g.stroke(); g.restore(); } } g.translate(G.pet.x, G.pet.y - 13); g.scale(.9, .9); window.PET_LBL = 1.75; try { XSP.drawPetSprite(g, 0, 0, activePet(), G.time, !!G.pet.fetch, G.pet.face); } catch (e) { } window.PET_LBL = 1; }
   }
@@ -16557,7 +16570,7 @@ window.starUp = (sl, i) => { const it = S.equip[sl], d = S.bag[i]; const c = BAL
 // ================= TITLE / SELECT =================
 let selCls = 'greatsword'; const SEL_LOOK = { hair: null, skin: null, eye: null, hs: 'def', body: 'normal' };
 const DEFAULT_NAMES = { greatsword: 'สการ์เล็ต', dual: 'เซเรน', gunner: 'โรซี่', mage: 'เอลิเซีย', hammer: 'บริจิต', spear: 'วาเลเรีย' };
-function showTitle() { $('titleArt').innerHTML = CLASS_ORDER.filter(k => !/fist|healer/.test(k)).map(k => `<div style="background-image:url(${AS('assets/art_' + k + '.jpg')})"></div>`).join(''); $('btnCont').disabled = !loadSave(); }
+function showTitle() { $('titleArt').innerHTML = CLASS_ORDER.filter(k => !/fist|healer|scythe|summoner/.test(k)).map(k => `<div style="background-image:url(${AS('assets/art_' + k + '.jpg')})"></div>`).join(''); $('btnCont').disabled = !loadSave(); }
 $('btnNew').onclick = () => { $('title').classList.add('hidden'); $('select').classList.remove('hidden'); buildSelect(); sfx('ui'); };
 $('btnCont').onclick = () => { const s = loadSave(); if (!s) return; S = s; startGame(); };
 $('btnHelp').onclick = () => { $('title').classList.add('hidden'); curPanel = 'help'; $('panelWrap').classList.remove('hidden'); $('panel').innerHTML = `<div class="phead"><h3>🎮 วิธีเล่น Valoria Saga</h3><button class="x" id="hx">✕</button></div><div class="pbody">${helpHTML()}</div>`; $('hx').onclick = () => { $('panelWrap').classList.add('hidden'); $('title').classList.remove('hidden'); }; };
@@ -17346,7 +17359,7 @@ buildSelect = function () {
   const bar = (l, v, col) => `<div class="sbar"><span>${l}</span><i><b style="width:${v}%;background:linear-gradient(90deg,${tone(col, .7)},${col})"></b></i><em>${v}</em></div>`;
   const keep = $('selStage');
   if (!keep) sel.innerHTML = `<div class="s2wrap"><div class="s2list" id="s2list"></div><div class="s2stage"><canvas id="selStage"></canvas><div class="s2poses" id="s2poses"></div><div class="s2title" id="s2title"></div></div><div class="s2info" id="s2info"></div></div>`;
-  $('s2list').innerHTML = `<div class="s2h">เลือกอาชีพ</div>` + CLASS_ORDER.map(k => { const cc = CLASSES[k]; return `<div class="s2c ${k === selCls ? 'on' : ''}" style="--c:${cc.color}" onclick="selCls='${k}';SEL_LOOK.hair=SEL_LOOK.skin=SEL_LOOK.eye=null;buildSelect();sfx('ui');if(_selLive)_selLive.act('buff')"><img src="${heroBust(k, {}, null, 96).url}"><div><b>${cc.name}</b><small>${esc(XC(k).name)}${k === 'fist' || k === 'healer' ? ' <em>NEW</em>' : ''}</small></div></div>`; }).join('');
+  $('s2list').innerHTML = `<div class="s2h">เลือกอาชีพ</div>` + CLASS_ORDER.map(k => { const cc = CLASSES[k]; return `<div class="s2c ${k === selCls ? 'on' : ''}" style="--c:${cc.color}" onclick="selCls='${k}';SEL_LOOK.hair=SEL_LOOK.skin=SEL_LOOK.eye=null;buildSelect();sfx('ui');if(_selLive)_selLive.act('buff')"><img src="${heroBust(k, {}, null, 96).url}"><div><b>${cc.name}</b><small>${esc(XC(k).name)}${k === 'scythe' || k === 'summoner' ? ' <em>NEW</em>' : ''}</small></div></div>`; }).join('');
   $('s2title').innerHTML = `<div class="t1" style="color:${c.color}">${c.wIcon} ${c.name}</div><div class="t2">${esc(x.thName)} · ${esc(x.tagline)}</div>`;
   $('s2poses').innerHTML = [['atk0', '⚔ โจมตี'], ['atk2', '💥 ท่าไม้ตาย'], ['buff', '✨ ร่ายพลัง']].map(([a, l]) => `<button class="btn sm" onclick="_selLive&&_selLive.act('${a}')">${l}</button>`).join('');
   $('s2info').innerHTML = `<div class="d">${esc(x.desc)}</div><div class="s2el">ธาตุหลัก ${elChip(x.traits.baseElement)}</div>
@@ -17743,7 +17756,7 @@ void main(){
   const FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec2 vT; flat in int vC; uniform sampler2D uTex;
-uniform vec3 uPal[8]; uniform vec3 uTint; uniform float uFlash, uOutPass, uAlpha;
+uniform vec3 uPal[8]; uniform vec3 uTint; uniform float uFlash, uOutPass, uAlpha, uHue;
 out vec4 o;
 void main(){
   vec3 tx = texture(uTex, vT).rgb; vec3 b = vC < 8 ? uPal[vC] : tx * 1.06;
@@ -17752,13 +17765,13 @@ void main(){
   vec3 col = mix(b*vec3(0.66,0.6,0.86)*0.8, b*0.95, smoothstep(-0.16, 0.0, d)); col = mix(col, b*1.13, smoothstep(0.3, 0.46, d)); col *= 0.95 + 0.09*N.y; col = mix(vec3(dot(col, vec3(0.3,0.59,0.11))), col, 1.1);
   if (vC == 5 || vC == 6) { vec3 H = normalize(L + vec3(0.0,0.0,1.0)); float sp = pow(max(dot(N,H),0.0), vC==5?18.0:40.0); col += step(0.42, sp) * (vC==5? 0.6 : 0.3); }
   float rim = 1.0 - abs(N.z); col += smoothstep(0.62, 0.82, rim) * step(0.0, dot(N, vec3(0.6,0.4,0.0))) * vec3(1.0,0.85,0.7) * 0.28;
-  col *= uTint; col = mix(col, vec3(1.0,0.55,0.5), uFlash);
+  col = mix(col * uTint, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * uTint * 1.75, uHue); col = mix(col, vec3(1.0,0.55,0.5), uFlash);
   o = vec4(col * uAlpha, uAlpha);
 }`;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-  const U = {}; for (const k of ['uJ', 'uYaw', 'uEl', 'uOut', 'uScale', 'uOff', 'uPal', 'uTint', 'uFlash', 'uOutPass', 'uAlpha', 'uTex']) U[k] = gl.getUniformLocation(pr, k);
+  const U = {}; for (const k of ['uJ', 'uYaw', 'uEl', 'uOut', 'uScale', 'uOff', 'uPal', 'uTint', 'uFlash', 'uOutPass', 'uAlpha', 'uTex', 'uHue']) U[k] = gl.getUniformLocation(pr, k);
   return M3E.progs[NJ] = { pr, U };
 }
 function m3eModel(type) {
@@ -17851,15 +17864,15 @@ function m3eRenderTile(m, e, T, st, ts, vx = 0, vy = 0) {
   const D = m.D, gl = M3E.gl, dt = st.acc; st.acc = 0;
   const fs = (e.turn ?? e.facing ?? 1) >= 0 ? 1 : -1, tY = e.yawT != null ? e.yawT : fs * (D.yaw ?? .85) + (D.yaw0 || 0);
   if (st.yaw == null) st.yaw = tY; { const dY = Math.atan2(Math.sin(tY - st.yaw), Math.cos(tY - st.yaw)); st.yaw += dY * Math.min(1, dt * (e.yawK || 9)); } // shortest way round
-  if (D.petMats) D.petMats(m, e, T, st, dt); else if (m.NJ > 1 && Object.keys(m.clips).length) m3eMatsSkinned(m, m3ePoseSkinned(m, e, st, dt), e, T); else m3eMatsRigid(m, e, T);
+  if (D.petMats) D.petMats(m, e, T, st, dt); else if (m.NJ > 1 && Object.keys(m.clips).length) m3eMatsSkinned(m, m3ePoseSkinned(m, e, st, dt), e, T); else m3eMatsRigid(m, e, T); if (e.shape19 && window.m3Shape19) m3Shape19(m.mats, e.shape19, m.NJ);
   const P = m.P, U = P.U;
   gl.viewport(vx, vy, ts, ts); gl.enable(gl.SCISSOR_TEST); gl.scissor(vx, vy, ts, ts); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
   gl.useProgram(P.pr); gl.bindVertexArray(m.vao); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.uniform1i(U.uTex, 0);
   gl.uniformMatrix4fv(U.uJ, false, m.mats); gl.uniform1f(U.uYaw, st.yaw); gl.uniform1f(U.uEl, M3E.el); gl.uniform1f(U.uScale, M3E.sc); gl.uniform2f(U.uOff, 0, M3E.off);
   gl.uniform3fv(U.uPal, m.pal); gl.uniform1f(U.uAlpha, 1);
-  const fr = e.freezeTimer > 0; if (e.gold17) { const p = .5 + .5 * Math.sin(T * 5); gl.uniform3f(U.uTint, 1.55 + p * .25, 1.25 + p * .2, .42); } else gl.uniform3f(U.uTint, fr ? .75 : 1, fr ? .92 : 1, fr ? 1.15 : 1);
-  gl.uniform1f(U.uFlash, e.hitFlash > 0 ? Math.min(.6, e.hitFlash * 4) : 0);
+  const fr = e.freezeTimer > 0; if (e.gold17) { const p = .5 + .5 * Math.sin(T * 5); gl.uniform3f(U.uTint, 1.55 + p * .25, 1.25 + p * .2, .42); } else if (e.tint19) gl.uniform3f(U.uTint, e.tint19[0] * (fr ? .8 : 1), e.tint19[1] * (fr ? .95 : 1), e.tint19[2] * (fr ? 1.15 : 1)); else gl.uniform3f(U.uTint, fr ? .75 : 1, fr ? .92 : 1, fr ? 1.15 : 1);
+  gl.uniform1f(U.uFlash, e.hitFlash > 0 ? Math.min(.6, e.hitFlash * 4) : 0); if (U.uHue) gl.uniform1f(U.uHue, e.gold17 ? 0 : (e.hue19 || 0));
   if (M3E.ol) { gl.cullFace(gl.FRONT); gl.uniform1f(U.uOut, (D.ol ?? .012) / Math.max(.6, m.hN)); gl.uniform1f(U.uOutPass, 1); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0); }
   gl.cullFace(gl.BACK); gl.uniform1f(U.uOut, 0); gl.uniform1f(U.uOutPass, 0); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
   gl.bindVertexArray(null);
@@ -20973,7 +20986,7 @@ function cs12() {
     if (FX3.budget > -4) { fp({ x: p.x + rand(-3, 3), y: p.y + rand(-3, 3), z: 40, vx: -p.vx * .12, vy: -p.vy * .12, tex: 'soft', ramp: ['#ffffff', col, col], add: 1, a: .7, size: r * 2.6, grow: -1.4, life: .26 });
       if (Math.random() < .35) fp({ x: p.x, y: p.y, z: 40, vx: rand(-40, 40), vy: rand(-20, 20), vz: rand(-30, 40), tex: 'star', ramp: ['#ffffff', col], add: 1, size: rand(6, 11), life: rand(.25, .45), flick: 1 }); } };
   // more map monsters spit / throw something every second attack
-  const SPIT = { demonfrog: ['poison', '#a3e635', 1, 230], ghost: ['dark', '#c4b5fd', 1, 210], kraken: [null, '#60a5fa', 3, 220], vampire: [null, '#f43f5e', 2, 260], fireworm: ['fire', '#fb923c', 1, 240], hellbike: [null, '#f97316', 2, 280],
+  const SPIT = window.SPIT12 = { demonfrog: ['poison', '#a3e635', 1, 230], ghost: ['dark', '#c4b5fd', 1, 210], kraken: [null, '#60a5fa', 3, 220], vampire: [null, '#f43f5e', 2, 260], fireworm: ['fire', '#fb923c', 1, 240], hellbike: [null, '#f97316', 2, 280],
     shadowfiend: ['dark', '#a855f7', 1, 240], puppet: [null, '#f472b6', 2, 230], scorpion: ['poison', '#bef264', 1, 270], mimic: [null, '#fde047', 3, 220], icefiend: ['ice', '#67e8f9', 2, 250], mummy: [null, '#e7d7a8', 1, 220] };
   const _ma = monsterAttack; monsterAttack = function (e) { const r = _ma.apply(this, arguments);
     try { const Sp = SPIT[e.type]; if (!Sp || e.isBoss || (e._atkN = (e._atkN || 0) + 1) % 2) return r; const a = Math.atan2(P.y - e.y, P.x - e.x), hy = e.y - (e.R || 30) * .7;
@@ -22441,7 +22454,7 @@ function petEnt(c, pet) { let mp = _petEnts.get(c.canvas); if (!mp) _petEnts.set
     }
     $('cs3').style.setProperty('--c', col);
     if (bgCls !== selCls) { bgCls = selCls; const bg = $('cs3bg'); bg.style.opacity = 0; setTimeout(() => { bg.style.backgroundImage = `url(${art(selCls)})`; bg.style.opacity = 1; }, bg.style.backgroundImage ? 160 : 0); }
-    $('cs3roster').innerHTML = CLASS_ORDER.map(k => { const cc = CLASSES[k]; return `<div class="cs3c ${k === selCls ? 'on' : ''}" style="--c:${cc.color};${faceStyle(k, .3)}" data-k="${k}" title="${esc(cc.name)}">${k === 'fist' || k === 'healer' ? '<em>NEW</em>' : ''}<span class="el">${giHTML(ELI[XC(k).traits.baseElement] || 'swords')}</span><b>${cc.name}</b></div>`; }).join('');
+    $('cs3roster').innerHTML = CLASS_ORDER.map(k => { const cc = CLASSES[k]; return `<div class="cs3c ${k === selCls ? 'on' : ''}" style="--c:${cc.color};${faceStyle(k, .3)}" data-k="${k}" title="${esc(cc.name)}">${k === 'scythe' || k === 'summoner' ? '<em>NEW</em>' : ''}<span class="el">${giHTML(ELI[XC(k).traits.baseElement] || 'swords')}</span><b>${cc.name}</b></div>`; }).join('');
     $('cs3roster').querySelectorAll('.cs3c').forEach(el => el.onclick = () => { if (selCls === el.dataset.k) return; selCls = el.dataset.k; buildSelect(); sfx('ui'); if (_selLive) _selLive.act('buff'); });
     $('cs3poses').innerHTML = [['atk0', 'swords', 'โจมตี'], ['atk2', 'burst', 'ท่าไม้ตาย'], ['buff', 'spark', 'ร่ายพลัง']].map(([a, ic, l]) => `<button title="${l}" onclick="_selLive&&_selLive.act('${a}')">${giHTML(ic)}</button>`).join('');
     const bar = (ic, l, v, sc) => `<div class="cs3stat" style="--sc:${sc}">${giHTML(ic)}<span>${l}</span><i class="b"><i style="width:${v}%"></i></i><em>${v}</em></div>`;
@@ -24217,6 +24230,511 @@ function m3dDraw(g, x, y, z, face, rig, alpha, opt) {
   g.drawImage(cv, bx, by, W, W); g.restore(); return true;
 }
 function use3D(rig) { return rig && M3D_DEF[rig.cls] && OPT.m3d !== 0 && !M3D.failed && !!M3D_DEF[rig.cls].mesh() && !(M3D.models[rig.cls] && !M3D.models[rig.cls].ok); }
+window.MX19 = {"scythe": {"carry": 0, "lift": 0, "mx": 1, "idleA": 1, "roll": ["mx_roll", 0.6], "dash": ["Running", 0.2], "air": ["Running", 0.3], "idle": ["gs_idle", 0], "acts": {"atk0": ["gs_slash", 0.2, 0.57, 0.9], "atk1": ["gs_slash4", 0.3, 0.73, 1.0], "atk2": ["gs_attack", 0.1, 0.47, 0.8], "heavy": ["gs_slash3", 0.35, 0.8, 1.0], "slam": ["gs_jump", 0.55, 1.03, 1.4], "leap": ["gs_jump", 0.2, 1.03, 1.4], "nova": ["gs_spin", 0.25, 1.07, 1.5], "sweep": ["gs_slash", 0.2, 0.57, 0.95], "spin": ["gs_spin", 0.25, 1.07, 1.5], "stab": ["sp_stab", 0.5, 0.9, 1.15], "power": ["gs_power", 0.3, 0.9, 1.4], "hurt": ["mx_react", 0, 0.12, 0.5], "c0": ["gs_combo", 0.2, 0.73, 1.05], "c1": ["gs_combo", 1.05, 1.67, 1.95], "c2": ["gs_spin", 0.25, 1.07, 1.5]}, "spin": ["gs_attack", 0.47, 0.02], "flow": {"roll": ["mx_roll", 0.2, 1.25]}, "raise": ["gs_cast", 1.0]}, "summoner": {"carry": 0, "lift": 0, "mx": 1, "idleA": 1, "roll": ["mx_roll", 0.6], "dash": ["Running", 0.2], "air": ["Running", 0.3], "idle": ["mg_idle", 0], "acts": {"atk0": ["mg_1h1", 0.5, 0.8, 1.2], "atk1": ["mg_1h2", 0.25, 0.5, 0.9], "atk2": ["mg_2h2", 0.8, 1.3, 1.7], "heavy": ["mg_2h1", 0.7, 1.13, 1.6], "slam": ["mg_area1", 0.8, 1.27, 1.8], "leap": ["mg_area2", 1.2, 1.8, 2.3], "nova": ["mg_2h4", 0.5, 0.93, 1.5], "call": ["mg_2hcast", 0.3, 0.63, 1.1], "cast": ["mg_cast1", 0.3, 0.6, 1.0], "hurt": ["mx_react", 0, 0.12, 0.5], "c0": ["mg_1h2", 0.25, 0.5, 0.8], "c1": ["mg_1h3", 0.55, 0.8, 1.15], "c2": ["mg_2h2", 0.9, 1.3, 1.6]}, "spin": ["mg_1h1", 0.8, 0.02], "flow": {"roll": ["mx_roll", 0.2, 1.25]}, "raise": ["mg_2hcast", 0.63]}};
+// ================= v19 STAGE THEMES 21–40 (Tripo, 2026-12-02): painted props + ground for 5 new lands =================
+// swamp → ชายฝั่งปะการัง (sea) · ruins → สุสานหมอกจันทร์ (graveyard) · crystal → ถ้ำผลึกเรืองแสง (crystal cave) · celestial → ยอดเขาเหนือเมฆ (sky peak) · abyss → แดนอเวจี (demon realm)
+// M3REG.art19[k] = { img: 4×4 keyed prop atlas (256 px cells), meta, tex: 2×2 seamless 512 px textures [floor, path, liquid, accent] }
+const T19 = {
+  swamp: { k: 'sea', H: [140, 150, 118, 96, 120, 150, 80, 110, 140, 86, 80, 34, 44, 40, 60, 40], wall: [1, 9, 0, 1, 9, 7, 1, 0], crys: [6, 7, 0, 6, 9, 7], col: [0, 1, 9, 7],
+    glow: [null, null, '#fff1c0', '#ffb45a', null, null, null, null, null, null, '#bde8ff', null, null, null, null, null], sway: [7, 0], accent: .6, liq: { bank: '#4a3a1c', bankA: .3, rim: '#ffffff', rimA: .55, lip: '#0a3a4a', lipA: .35 }, grade: ['#3ad6ff', .1], gs: [300, 230, 260, 320] },
+  ruins: { k: 'grave', acc2: 1, H: [150, 150, 118, 60, 128, 96, 76, 80, 140, 86, 56, 38, 50, 30, 96, 34], wall: [0, 1, 9, 0, 7, 0, 9], crys: [6, 7, 6, 12, 9], col: [1, 0, 6, 9],
+    glow: [null, null, '#7dffa0', '#ffd27a', null, null, null, null, null, null, null, null, null, null, null, null], sway: [], accent: .68, liq: { bank: '#141a0c', bankA: .55, rim: '#9adf7a', rimA: .25, lip: '#050805', lipA: .5 }, grade: ['#5a7aa0', .16], gs: [300, 220, 280, 260] },
+  crystal: { k: 'cave', H: [150, 140, 118, 70, 64, 96, 80, 54, 140, 80, 64, 30, 28, 44, 110, 22], wall: [0, 9, 1, 0, 9, 0, 6], crys: [1, 6, 7, 1, 6, 3], col: [0, 1, 6, 9],
+    glow: [null, '#62f0ff', '#ffcf7a', '#62f0ff', null, null, '#c77dff', '#62f0ff', null, null, '#9fe8ff', '#9fe8ff', null, null, '#9fe8ff', null], sway: [], accent: .66, pathA: .72, liq: { bank: '#05101e', bankA: .6, rim: '#9ff8ff', rimA: .55, lip: '#021018', lipA: .45 }, grade: ['#4a7aff', .14], gs: [320, 230, 260, 280] },
+  celestial: { k: 'sky', H: [150, 110, 90, 118, 118, 140, 120, 60, 140, 86, 110, 26, 36, 30, 50, 60], wall: [9, 6, 0, 9, 6, 1], crys: [6, 7, 6, 9, 7], col: [0, 6, 9, 0],
+    glow: [null, null, '#7fd8ff', '#ffe9a0', null, null, null, null, null, null, '#ffe9a0', null, null, null, null, null], sway: [5, 6], accent: .64, liq: { bank: '#2a3346', bankA: .55, rim: '#ffffff', rimA: .3, lip: '#5a6a8a', lipA: .35 }, grade: ['#fff3c0', .12], gs: [280, 260, 340, 300] },
+  abyss: { k: 'demon', H: [150, 150, 96, 122, 96, 130, 80, 140, 140, 80, 120, 36, 50, 30, 84, 34], wall: [0, 9, 7, 0, 1, 9], crys: [6, 0, 6, 9, 7], col: [1, 0, 7, 9],
+    glow: [null, null, '#ff8a3a', '#ff3a3a', null, null, '#ff6a2a', null, null, '#ff5a1e', null, null, null, '#ff6a2a', '#ff8a3a', '#ff6a2a'], sway: [5], accent: .6, liq: { bank: '#1a0806', bankA: .7, rim: '#ffe9a0', rimA: .5, lip: '#3a0a04', lipA: .45, hot: '#ff5a1e' }, grade: ['#ff3a1a', .1], gs: [300, 240, 290, 300] }
+};
+const A19 = { ready: false, loading: false, S: {} };
+function a19Sprite(im, m, h) {
+  const k = h / m.h, padR = Math.ceil(m.w * .2), c = document.createElement('canvas'); c.width = m.w + padR; c.height = m.h + 8; const g = c.getContext('2d');
+  const rx = m.w * .46, cx = m.bx + m.w * .1, cy = m.by;
+  g.save(); g.translate(cx, cy); g.scale(1, .28); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, 'rgba(6,4,10,.55)'); gr.addColorStop(.6, 'rgba(6,4,10,.3)'); gr.addColorStop(1, 'rgba(6,4,10,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+  g.drawImage(im, m.x, m.y, m.w, m.h, 0, 0, m.w, m.h);
+  c._ox = m.bx * k; c._oy = m.by * k; c._dw = c.width * k; c._dh = c.height * k; c._sh = c; c._k = k; return c;
+}
+function a19Load() {
+  if (A19.ready || A19.loading) return; const R = m3Get('art19'); if (!R) { if ((A19.tries = (A19.tries || 0) + 1) < 200) setTimeout(a19Load, 500); return; } A19.loading = true;
+  const ths = Object.keys(T19); let left = ths.length * 2;
+  const done = () => { if (--left) return; try { A19.ready = true; a19Apply(); if (typeof MAP !== 'undefined' && MAP && MAP._a19Pend) { MAP._a19Pend = 0; a19Ground(MAP); } } catch (e) { console.warn('themes19', e); } };
+  for (const th of ths) { const C = T19[th], r = R[C.k]; if (!r) { left -= 2; continue; }
+    const a = new Image(); a.onload = () => { try { A19.S[th] = r.meta.map((m, i) => a19Sprite(a, m, C.H[i])); } catch (e) { console.warn('themes19', e); } done(); }; a.onerror = done; a.src = r.img;
+    const t = new Image(); t.onload = () => { try { ['f', 'p', 'l', 'a'].forEach((n, i) => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(t, (i % 2) * 512, (i >> 1) * 512, 512, 512, 0, 0, 512, 512); MA.tex['t19' + th + n] = c; }); } catch (e) { console.warn('themes19', e); } done(); }; t.onerror = done; t.src = r.tex; }
+}
+// (re)apply the painted sets: another art pack may assign its own swamp / cave sprites later, so this runs on load, on every map build and before every ground render
+function a19Apply() {
+  if (!A19.ready) return;
+  for (const th in T19) { const S = A19.S[th], C = T19[th]; if (!S || S.length < 16) continue; const key = th + '19';
+    OBS[key] = S.slice(); if (THEME[th]) THEME[th].obs = key;
+    const fix = (obj, v) => { try { Object.defineProperty(obj, th, { get: () => v, set() { }, configurable: true, enumerable: true }); } catch (e) { obj[th] = v; } };
+    fix(SWAY, C.sway.slice()); fix(GLOWOBS, C.glow.slice());
+    if (MA.stump) MA.stump[key] = [S[11], S[12], S[13], S[15], S[11], S[12], S[13]]; }
+}
+// walls: tall wall pieces along the map rim and dense blocks; clusters in the middle band; lights and landmarks on the front edge of a wall
+function a19Assign(M, C) {
+  const w = M.w, h = M.h, T = M.t, V = M.v, N = daNoise(hashStr(M.id) + 19), R = mulberry(hashStr(M.id) + 191), L = 16, marks = [], lights = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (T[i] !== 1) continue;
+    const edge = Math.min(x, y, w - 1 - x, h - 1 - y), z = N(x / 7, y / 7) * .65 + N(x / 2.7 + 5, y / 2.7) * .35, front = y + 1 < h && T[i + w] !== 1;
+    let id; if (edge < 3 || z < .4) id = C.wall[R() * C.wall.length | 0]; else if (z < .6) id = C.crys[R() * C.crys.length | 0]; else id = C.col[R() * C.col.length | 0];
+    if (front && edge >= 2) {
+      if (R() < .2 && !lights.some(m => Math.abs(m[0] - x) < 4 && Math.abs(m[1] - y) < 3)) { id = R() < .5 ? 2 : 3; lights.push([x, y]); }
+      else if (R() < .16) { const mk = [4, 5, 8, 10, 14, 4, 5][R() * 7 | 0];
+        if (!marks.some(m => Math.abs(m[0] - x) < 5 && Math.abs(m[1] - y) < 4) && !marks.some(m => m[2] === mk && Math.abs(m[0] - x) < 16 && Math.abs(m[1] - y) < 12)) { id = mk; marks.push([x, y, mk]); } } }
+    V[i] = id + L * (R() * Math.floor((255 - id) / L) | 0); }
+}
+function a19Decor(M) {
+  const th = M && M.def && M.def.theme, C = T19[th]; if (!C || M.def.id === 'tower') return; a19Apply();
+  try { a19Assign(M, C); } catch (e) { console.warn('themes19 assign', e); }
+  for (const d of M.decor || []) if (d.k === 'mstump' && d.th === th) d.th = th + '19';
+  const R = mulberry(hashStr(M.id) + 1977), w = M.w, h = M.h, T = M.t, out = [], cap = Math.round(w * h / 150);
+  const keep = [M.def.start].concat((M.def.portals || []).map(p => [p.x, p.y])); if (M.def.boss) keep.push([M.def.boss.x, M.def.boss.y]);
+  for (let n = 0; n < cap * 6 && out.length < cap; n++) {
+    const x = 3 + (R() * (w - 6) | 0), y = 3 + (R() * (h - 6) | 0), i = y * w + x; if (T[i] !== 0 || (M.g && M.g[i])) continue;
+    if (keep.some(k => k && Math.abs(k[0] - x) < 4 && Math.abs(k[1] - y) < 4)) continue; if (out.some(o => Math.abs(o.tx - x) < 4 && Math.abs(o.ty - y) < 4)) continue;
+    out.push({ k: 'mstump', th: th + '19', tx: x, ty: y, x: x * TILE + 24 + (R() - .5) * 20, y: y * TILE + 30 + (R() - .5) * 14, i: R() * 16 | 0, f: R() < .5, sc: .8 + R() * .35, ph: R() * 6 }); }
+  if (out.length) M.decor = (M.decor || []).concat(out);
+}
+function a19Ground(M) {
+  const th = M && M.def && M.def.theme, C = T19[th]; if (!C || !M.ground) return; if (!A19.ready || !MA.tex['t19' + th + 'f']) { M._a19Pend = 1; a19Load(); return; } a19Apply();
+  const c = M.ground, g = c.getContext('2d'), W = c.width, H = c.height, GS = M.gs || 1, w = M.w, T = M.t, Q = C.liq;
+  const isL = (x, y) => x >= 0 && y >= 0 && x < w && y < M.h && T[y * w + x] === 2;
+  const V = maVar(M, 1.3, 12);
+  const full = tex => { const p = g.createPattern(tex, 'repeat'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = p; g.fillRect(0, 0, W, H); g.restore(); };
+  const vary = a => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'soft-light'; g.globalAlpha = a; g.drawImage(V, 0, 0, W, H); g.restore(); };
+  const t = n => 't19' + th + n, floor = maTex(t('f'), C.gs[0], GS), path = maTex(t('p'), C.gs[1], GS), liq = maTex(t('l'), C.gs[2], GS), acc = maTex(t('a'), C.gs[3], GS);
+  full(floor); vary(.45);
+  // accent ground (seabed rocks, flagstones, amethyst, bare rock, ash) in soft noise blobs
+  const N = daNoise(hashStr(M.id) + 43), am = maMask(M, (x, y, i) => T[i] === 0 && !(M.g && M.g[i]) && N(x / 6.5, y / 6.5) * .7 + N(x / 2.3 + 9, y / 2.3) * .3 > C.accent, 1.05, .45);
+  if (am._y1 >= 0) maLayer(g, M, [{ m: am }], (b, y0, hh, WW) => { maFill(b, acc, y0, hh, WW, 37 * GS, 11 * GS); }, 'source-over', .9);
+  // paths with a dark worn rim
+  if (M.g && M.g.some(v => v)) { const pm = maMask(M, (x, y, i) => M.g[i] && T[i] === 0, .86, .3), pr = maMask(M, (x, y, i) => M.g[i] && T[i] === 0, 1.12, .35);
+    maLayer(g, M, [{ m: pr }, { m: pm, op: 'destination-out' }], (b, y0, hh, WW) => { b.fillStyle = '#0a0806'; b.fillRect(0, 0, WW, hh); }, 'multiply', .4);
+    maLayer(g, M, [{ m: pm }], (b, y0, hh, WW) => { maFill(b, path, y0, hh, WW); }, 'source-over', C.pathA || .96); }
+  // liquid: dark bank → pool → bright near rim → dark far lip
+  if (T.some(v => v === 2)) { const bank = maMask(M, isL, 1.5, .3), lm = maMask(M, isL, .92, .25, 1);
+    maLayer(g, M, [{ m: bank }, { m: lm, op: 'destination-out' }], (b, y0, hh, WW) => { b.fillStyle = Q.bank; b.fillRect(0, 0, WW, hh); }, 'multiply', Q.bankA);
+    if (Q.hot) maLayer(g, M, [{ m: bank }, { m: lm, op: 'destination-out' }], (b, y0, hh, WW) => { b.fillStyle = Q.hot; b.fillRect(0, 0, WW, hh); }, 'soft-light', .6);
+    maLayer(g, M, [{ m: lm }], (b, y0, hh, WW) => { maFill(b, liq, y0, hh, WW); }, 'source-over', 1);
+    maLayer(g, M, [{ m: lm }, { m: lm, op: 'destination-out', dy: -5 }], (b, y0, hh, WW) => { b.fillStyle = Q.rim; b.fillRect(0, 0, WW, hh); }, 'screen', Q.rimA);
+    maLayer(g, M, [{ m: lm }, { m: lm, op: 'destination-out', dy: 8 }], (b, y0, hh, WW) => { b.fillStyle = Q.lip; b.fillRect(0, 0, WW, hh); }, 'multiply', Q.lipA); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = C.grade[1]; g.fillStyle = C.grade[0]; g.fillRect(0, 0, W, H); g.restore();
+  if (MA.band) { MA.band.width = 0; MA.band = null; } V.width = V.height = 0;
+}
+// new look for the 5 lands: names, tips, palette fallbacks (used until the art has loaded) and haze
+(function t19Meta() {
+  const BM = XD.BIOME_META || {}, set = (k, o) => { if (BM[k]) Object.assign(BM[k], o); };
+  set('swamp', { name: 'ชายฝั่งปะการัง', enName: 'Coral Coast', accent: '#38bdf8', ambientTint: 'rgba(56, 189, 248, 0.08)' });
+  set('ruins', { name: 'สุสานหมอกจันทร์', enName: 'Moonmist Graveyard', accent: '#86efac', ambientTint: 'rgba(120, 150, 200, 0.1)' });
+  set('crystal', { name: 'ถ้ำผลึกเรืองแสง', enName: 'Glowstone Caverns' });
+  set('celestial', { name: 'ยอดเขาเหนือเมฆ', enName: 'Skyreach Peaks', accent: '#7dd3fc', ambientTint: 'rgba(200, 230, 255, 0.08)' });
+  set('abyss', { name: 'แดนอเวจี', enName: 'Infernal Realm', accent: '#ff5a1e', ambientTint: 'rgba(255, 70, 30, 0.1)' });
+  if (typeof BIOME_RULES !== 'undefined') {
+    Object.assign(BIOME_RULES.swamp, { name: 'ชายฝั่งปะการัง', tip: '🌊 แอ่งน้ำทะเลลึกทำให้เดินช้าและติดพิษแมงกะพรุน · หมอกทะเลบดบังสายตา' });
+    Object.assign(BIOME_RULES.ruins, { name: 'สุสานหมอกจันทร์', tip: '⚠️ กับดักกระดูกเด้งเป็นจังหวะ (ล่อมอนมาเหยียบได้!) · แตะศิลาหลุมศพเรืองแสงเพื่อเพิ่มพลังโจมตี' });
+    Object.assign(BIOME_RULES.crystal, { name: 'ถ้ำผลึกเรืองแสง', tip: '💎 แตะคริสตัลมานาเพื่อฟื้น SP · คริสตัลปล่อยไฟฟ้าใส่ศัตรูรอบๆ' });
+    Object.assign(BIOME_RULES.celestial, { name: 'ยอดเขาเหนือเมฆ', tip: '🌟 อากาศเบาบาง กระโดดลอยนานขึ้น · เก็บเศษดาวบนยอดเขาเพื่อเพิ่มคริติคอล' });
+    Object.assign(BIOME_RULES.abyss, { name: 'แดนอเวจี', tip: '🔥 ความมืดของนรกบดบังสายตา · รอยแยกอเวจีดูดทุกอย่างเข้าหาแกนกลาง' }); }
+  Object.assign(THEME.swamp, { g1: '#c8a86a', g2: '#b8985a', path: '#e8dcc0', liquid: '#3ab8c8', liquid2: '#bff4ff', dark: .02, deco: 'sand' });
+  Object.assign(THEME.ruins, { g1: '#2e3526', g2: '#262c20', path: '#6a6458', liquid: '#2a3a22', liquid2: '#7aa05a', dark: .2, deco: 'grass' });
+  Object.assign(THEME.celestial, { g1: '#6aa04a', g2: '#5a9040', path: '#e8e4da', liquid: '#e8f0ff', liquid2: '#ffffff', dark: 0, deco: 'grass' });
+  Object.assign(THEME.abyss, { lavaGlow: '#ff5a1e', g1: '#1e1414', g2: '#181010', path: '#5a2020', liquid: '#d2401a', liquid2: '#ffb020', dark: .26, deco: 'ember' });
+  if (typeof HAZE !== 'undefined') Object.assign(HAZE, { swamp: '#bfe8f0', ruins: '#3a4a5a', celestial: '#e8f2ff', abyss: '#3a0e08' });
+})();
+{ const _pg = prerenderGround; prerenderGround = function (M) { _pg(M); try { a19Ground(M); } catch (e) { console.warn('themes19 ground', e); } };
+  const _bm = buildMap; buildMap = function () { const M = _bm.apply(this, arguments); try { a19Decor(M); } catch (e) { console.warn('themes19 decor', e); } return M; };
+  a19Load(); }
+
+{ const _fd = typeof faDraw === 'function' ? faDraw : null;
+  if (_fd) faDraw = function (g, f, T) { const th = MAP && MAP.def && MAP.def.theme;
+    if (th === 'swamp' && f.type === 'bog') { const x = f.x, y = f.y, r = f.r || 40; g.save(); g.translate(x, y); g.scale(1, .55);
+      const gr = g.createRadialGradient(0, 0, 4, 0, 0, r * 1.05); gr.addColorStop(0, 'rgba(40,190,215,.85)'); gr.addColorStop(.7, 'rgba(60,200,220,.6)'); gr.addColorStop(.9, 'rgba(220,250,255,.55)'); gr.addColorStop(1, 'rgba(200,240,250,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * 1.05, 0, TAU); g.fill(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .25 + .1 * Math.sin(T * 2 + (f.ph || 0)); g.strokeStyle = '#e0fbff'; g.lineWidth = 3;
+      g.beginPath(); g.arc(0, 0, r * (.55 + .35 * ((T * .35 + (f.ph || 0)) % 1)), 0, TAU); g.stroke(); g.restore();
+      if (Math.random() < .02) G.parts.push({ x: x + rand(-r * .5, r * .5), y: y + rand(-r * .2, r * .2), vx: 0, vy: -rand(6, 14), life: 1, max: 1, col: '#c4b5fd', size: 3, glow: 1 }); return; }
+    if (th === 'abyss' && f.type === 'rift') { const x = f.x, y = f.y, r = f.r || 60; g.save(); g.translate(x, y); g.scale(1, .55);
+      const gr = g.createRadialGradient(0, 0, 2, 0, 0, r); gr.addColorStop(0, 'rgba(20,2,0,.95)'); gr.addColorStop(.5, 'rgba(120,20,4,.75)'); gr.addColorStop(.8, 'rgba(255,90,20,.45)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,150,60,.5)'; g.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { const a0 = T * 1.6 + k * 2.1; g.beginPath(); g.arc(0, 0, r * (.35 + k * .2), a0, a0 + 2.2); g.stroke(); } g.restore();
+      if (Math.random() < .1) G.parts.push({ x: x + rand(-r * .6, r * .6), y: y + rand(-r * .3, r * .3), vx: 0, vy: -rand(20, 50), life: .8, max: .8, col: '#ff8a3a', size: 3, glow: 1 }); return; }
+    return _fd.apply(this, arguments); }; }
+
+// ================= v19: 20 new monsters + 13 reshaped variants, stage tables 1–40 without repeats, two new classes
+// (นักเคียวธาตุมืด = scythe / Dark Reaper, นักอัญเชิญ = summoner) with spirit summons =================
+(function v19Monsters() {
+  const ET = XD.ENEMY_TYPES;
+  try { BAL.typeFactors(ET.goblin); } catch (e) { }   // freeze the stat averages on the original roster first (the new lands scale by level, not by roster)
+  const T = (name, element, hp, atk, def, speed, r, exp, gold, ranged, behavior, attackStyle, color, accent, boss) =>
+    ({ name, element, hp, atk, def, speed, r, exp, gold, ranged, behavior, attackStyle, color, accent, ...(boss ? { isBoss: true } : {}) });
+  Object.assign(ET, {
+    crabknight: T('อัศวินปูเกราะปะการัง', 'water', 285, 33, 12, 58, 24, 150, 95, false, 'bruiser', 'sword', '#ea580c', '#7dd3fc'),
+    puffer: T('ปลาปักเป้าหนามพิษ', 'water', 240, 31, 9, 50, 22, 140, 90, true, 'kiter', 'spikes', '#84cc16', '#facc15'),
+    siren: T('ไซเรนเพลงมรณะ', 'water', 230, 35, 8, 66, 22, 155, 98, true, 'kiter', 'song', '#22d3ee', '#a7f3d0'),
+    crabking: T('ราชาปูปะการังยักษ์', 'water', 1450, 44, 14, 70, 44, 720, 560, false, 'boss', 'stampede', '#f97316', '#fde68a', 1),
+    skelarcher: T('โครงกระดูกนักธนู', 'dark', 230, 36, 8, 72, 22, 160, 100, true, 'kiter', 'arrow', '#d6d3d1', '#38bdf8'),
+    wraith: T('วิญญาณโคมมรณะ', 'dark', 250, 35, 8, 70, 22, 160, 100, true, 'hopper', 'wail', '#1e3a5f', '#4ade80'),
+    zombiehound: T('หมาป่าซากศพ', 'dark', 300, 37, 10, 86, 24, 170, 105, false, 'diver', 'bite', '#57534e', '#84cc16'),
+    lich: T('ลิชจอมเวทมรณะ', 'dark', 1580, 46, 14, 72, 42, 780, 600, true, 'boss', 'soulfire', '#6b21a8', '#c084fc', 1),
+    crystalbeetle: T('ด้วงเกราะผลึก', 'physical', 330, 37, 14, 56, 26, 175, 110, false, 'bruiser', 'ram', '#1e3a8a', '#22d3ee'),
+    cavebat: T('ค้างคาวถ้ำผลึก', 'wind', 220, 36, 7, 96, 20, 165, 104, true, 'kiter', 'bats', '#6d28d9', '#a78bfa'),
+    gemspider: T('แมงมุมอัญมณี', 'lightning', 280, 38, 10, 82, 24, 180, 112, true, 'kiter', 'web', '#7c3aed', '#e879f9'),
+    crystalhydra: T('ไฮดราผลึกสามเศียร', 'ice', 1700, 48, 15, 66, 46, 840, 640, true, 'boss', 'icebreath', '#38bdf8', '#e0f2fe', 1),
+    harpy: T('ฮาร์ปี้ขนนกพายุ', 'wind', 260, 38, 8, 90, 22, 185, 116, true, 'kiter', 'feathers', '#0ea5e9', '#fde68a'),
+    griffin: T('กริฟฟินทองคำ', 'wind', 340, 40, 11, 88, 26, 195, 122, false, 'charger', 'dive', '#d97706', '#fef3c7'),
+    gargoyle: T('การ์กอยล์ศิลา', 'physical', 380, 40, 16, 58, 26, 200, 125, false, 'bruiser', 'slam', '#64748b', '#a78bfa'),
+    sentinel: T('เทวทูตผู้พิทักษ์ยอดฟ้า', 'light', 1850, 50, 16, 74, 46, 900, 700, false, 'boss', 'holyspear', '#fde68a', '#ffffff', 1),
+    imp: T('อิมป์ไฟนรก', 'fire', 270, 41, 9, 92, 20, 205, 128, true, 'hopper', 'fireball', '#ef4444', '#fb923c'),
+    hellhound: T('สุนัขนรกเพลิง', 'fire', 360, 43, 12, 96, 26, 215, 135, false, 'charger', 'firebreath', '#1c1917', '#f97316'),
+    demonwarrior: T('นักรบปีศาจอเวจี', 'fire', 420, 45, 16, 70, 26, 225, 140, false, 'bruiser', 'sword', '#991b1b', '#fb923c'),
+    demonking: T('จอมมารแห่งอเวจี', 'fire', 2100, 54, 18, 80, 48, 1100, 850, false, 'boss', 'hellslash', '#7f1d1d', '#fbbf24', 1)
+  });
+  // ---- reshaped variants of older monsters (own name, colour and body shape: wider / taller / stockier) ----
+  window.VAR19 = {
+    reeffrog: { base: 'demonfrog', name: 'กบปะการังทะเลลึก', el: 'water', tint: [.5, 1.05, 1.62], shape: [1.25, .86, 1.2], hue: 0.45, k: 1.25 },
+    reefkraken: { base: 'kraken', name: 'คราเคนปะการัง', el: 'water', tint: [1.5, .7, .62], shape: [1.12, 1.16, 1.12], hue: 0.3, k: 1.2 },
+    seamedusa: { base: 'medusa', name: 'เมดูซ่าทะเลลึก', el: 'water', tint: [.55, .95, 1.58], shape: [.9, 1.16, .9], hue: 0.55, k: 1.25 },
+    gravewisp: { base: 'ghost', name: 'วิญญาณสุสาน', el: 'dark', tint: [.62, 1.3, .74], shape: [.86, 1.3, .86], hue: 0.5, k: 1.6 },
+    gravemummy: { base: 'mummy', name: 'มัมมี่สุสานจันทร์', el: 'dark', tint: [.6, .78, 1.3], shape: [1.2, .92, 1.2], hue: 0.45, k: 1.3 },
+    bloodvampire: { base: 'vampire', name: 'แวมไพร์โลหิต', el: 'dark', tint: [1.48, .5, .55], shape: [.95, 1.12, .95], hue: 0.35, k: 1.3 },
+    crystalshroom: { base: 'mushroom', name: 'เห็ดผลึกเรืองแสง', el: 'lightning', tint: [.5, 1.2, 1.62], shape: [1.15, 1.25, 1.15], hue: 0.6, k: 1.5 },
+    gemmimic: { base: 'mimic', name: 'มิมิคหีบอัญมณี', el: 'lightning', tint: [.6, 1.05, 1.72], shape: [1.2, 1.12, 1.2], hue: 0.8, k: 1.35 },
+    shardfiend: { base: 'icefiend', name: 'ปีศาจเศษผลึก', el: 'lightning', tint: [1.22, .72, 1.62], shape: [.9, 1.15, .9], hue: 0.6, k: 1.2 },
+    skywyrm: { base: 'wyrmling', name: 'มังกรฟ้าน้อย', el: 'wind', tint: [.5, .9, 1.9], shape: [1.15, 1.1, 1.25], hue: 0.75, k: 1.35 },
+    stormtaur: { base: 'minotaur', name: 'มิโนทอร์พายุ', el: 'lightning', tint: [.55, .72, 1.62], shape: [1.1, 1.08, 1.1], hue: 0.75, k: 1.15 },
+    infernoworm: { base: 'fireworm', name: 'หนอนอเวจี', el: 'fire', tint: [1.55, .52, .36], shape: [1.3, 1.2, 1.3], hue: 0.35, k: 1.4 },
+    infernalknight: { base: 'darkknight', name: 'อัศวินอเวจี', el: 'fire', tint: [1.62, .6, .48], shape: [1.08, 1.08, 1.08], hue: 0.5, k: 1.12 }
+  };
+  for (const [k, v] of Object.entries(VAR19)) { const b = ET[v.base]; ET[k] = Object.assign({}, b, { name: v.name, element: v.el, hp: Math.round(b.hp * v.k), atk: Math.round(b.atk * Math.sqrt(v.k)), def: Math.round(b.def * v.k), exp: Math.round(b.exp * v.k), gold: Math.round(b.gold * v.k) }); }
+  // ---- stages 21–40: 5 new lands, every stage its own line-up; boss stages bring two kinds of guards ----
+  const Z = XD.ZONES, sp = a => a.map(([type, count]) => ({ type, count }));
+  const ST = {
+    21: ['swamp', 'หาดปะการังปูเกราะ', 'Coral Beach', [['crabknight', 4], ['puffer', 3], ['reeffrog', 3]]],
+    22: ['swamp', 'อ่าวเพลงไซเรน', "Siren's Cove", [['siren', 4], ['puffer', 3], ['reefkraken', 2]]],
+    23: ['swamp', 'ถ้ำทะเลลึก', 'Deep Sea Grotto', [['crabknight', 3], ['siren', 3], ['seamedusa', 3]]],
+    24: ['swamp', 'รังราชาปูยักษ์', 'Crab King Atoll', [['crabking', 1], ['crabknight', 2], ['puffer', 2]], 'ราชาปูปะการังยักษ์'],
+    25: ['ruins', 'สุสานหมอกจันทร์', 'Moonmist Cemetery', [['zombiehound', 4], ['skelarcher', 3], ['gravewisp', 3]]],
+    26: ['ruins', 'โบสถ์ร้างวิญญาณ', 'Haunted Chapel', [['wraith', 4], ['skelarcher', 3], ['gravemummy', 3]]],
+    27: ['ruins', 'ทางเดินโลงศพ', 'Coffin Row', [['wraith', 3], ['zombiehound', 3], ['bloodvampire', 3]]],
+    28: ['ruins', 'แท่นบูชาลิช', "Lich's Altar", [['lich', 1], ['skelarcher', 2], ['wraith', 2]], 'ลิชจอมเวทมรณะ'],
+    29: ['crystal', 'ถ้ำผลึกเรืองแสง', 'Glowstone Hollow', [['crystalbeetle', 4], ['cavebat', 3], ['crystalshroom', 3]]],
+    30: ['crystal', 'เหมืองอัญมณีร้าง', 'Abandoned Gem Mine', [['gemspider', 4], ['crystalbeetle', 3], ['gemmimic', 3]]],
+    31: ['crystal', 'ทะเลสาบใต้พิภพ', 'Underground Lake', [['cavebat', 4], ['gemspider', 3], ['shardfiend', 3]]],
+    32: ['crystal', 'รังไฮดราผลึก', 'Hydra Geode', [['crystalhydra', 1], ['crystalbeetle', 2], ['gemspider', 2]], 'ไฮดราผลึกสามเศียร'],
+    33: ['celestial', 'หน้าผาลมกรด', 'Gale Cliffs', [['harpy', 4], ['griffin', 3], ['skywyrm', 3]]],
+    34: ['celestial', 'สะพานเมฆา', 'Cloud Bridge', [['griffin', 3], ['gargoyle', 3], ['harpy', 3]]],
+    35: ['celestial', 'วิหารบนยอดเขา', 'Summit Temple', [['gargoyle', 4], ['harpy', 3], ['stormtaur', 3]]],
+    36: ['celestial', 'ลานเทวทูตผู้พิทักษ์', "Guardian's Court", [['sentinel', 1], ['gargoyle', 2], ['griffin', 2]], 'เทวทูตผู้พิทักษ์ยอดฟ้า'],
+    37: ['abyss', 'ประตูนรก', 'Gates of Hell', [['imp', 4], ['hellhound', 3], ['infernoworm', 3]]],
+    38: ['abyss', 'ทุ่งลาวาอเวจี', 'Infernal Lava Fields', [['hellhound', 4], ['demonwarrior', 3], ['imp', 3]]],
+    39: ['abyss', 'ป้อมจอมมาร', "Demon Lord's Keep", [['demonwarrior', 4], ['imp', 3], ['infernalknight', 3]]],
+    40: ['abyss', 'บัลลังก์จอมมารอเวจี', 'Throne of the Abyss', [['demonking', 1], ['demonwarrior', 2], ['hellhound', 2]], 'จอมมารแห่งอเวจี']
+  };
+  for (const n in ST) { const z = Z['stage' + n]; if (!z) continue; const [biome, title, en, s, boss] = ST[n];
+    Object.assign(z, { biome, name: `ด่าน ${n} · ${title}`, enName: `Stage ${n} · ${en}`, spawns: sp(s) }); if (boss) z.bossName = boss; }
+  // boss stages 4 / 8 / 12 / 16 / 20: a second guard kind (20 had none)
+  const add2 = (n, extra) => { const z = Z['stage' + n]; if (z) z.spawns = z.spawns.concat(sp(extra)); };
+  add2(4, [['goblin', 2]]); add2(8, [['mummy', 2]]); add2(12, [['fireworm', 2]]); add2(16, [['darkknight', 2]]); add2(20, [['puppet', 2], ['shadowfiend', 2]]);
+  // ---- 3D: model defs, heights, variant shapes ----
+  const R = (key, o) => Object.assign({ key }, o);
+  Object.assign(M3E_DEF, {
+    crabknight: R('mon_crabknight', { lean: .3 }), puffer: R('mon_puffer', { hover: .05, sway: .05, lean: .25 }), siren: R('mon_siren', { sway: .05, lean: .3 }), crabking: R('mon_crabking', { lean: .2 }),
+    skelarcher: R('mon_skelarcher', { atk: ['Attack', 0.57, 1.07, 1.47], idle: ['Attack', 0] }), wraith: R('mon_wraith', { hover: .06, sway: .06, lean: .3 }), zombiehound: R('mon_zombiehound', { lean: .3 }),
+    lich: R('mon_lich', { atk: ['Reaping_Swing', 3.73, 4.23, 4.63], idle: ['Reaping_Swing', 0] }),
+    crystalbeetle: R('mon_crystalbeetle', { lean: .3 }), cavebat: R('mon_cavebat', { hover: .09, sway: .06, lean: .3 }), gemspider: R('mon_gemspider', { lean: .25 }), crystalhydra: R('mon_crystalhydra', { sway: .05, lean: .3 }),
+    harpy: R('mon_harpy', { hover: .05, sway: .05, lean: .35 }), griffin: R('mon_griffin', { lean: .25, hover: .02 }), gargoyle: R('mon_gargoyle', { lean: .3 }),
+    sentinel: R('mon_sentinel', { atk: ['Charged_Slash', 0.67, 1.17, 1.57], idle: ['Charged_Slash', 0] }),
+    imp: R('mon_imp', { atk: ['Punch_Combo', 0.77, 1.27, 1.67], idle: ['Punch_Combo', 0] }), hellhound: R('mon_hellhound', { lean: .3 }),
+    demonwarrior: R('mon_demonwarrior', { atk: ['Sword_Slash', 0.03, 0.53, 0.93], idle: ['Sword_Slash', 0] }),
+    demonking: R('mon_demonking', { atk: ['Hammer_Swing', 1.03, 1.53, 1.87], idle: ['Hammer_Swing', 0] })
+  });
+  Object.assign(MH, { crabknight: 40, puffer: 30, siren: 50, crabking: 46, skelarcher: 52, wraith: 50, zombiehound: 32, lich: 64, crystalbeetle: 30, cavebat: 34, gemspider: 30, crystalhydra: 52,
+    harpy: 50, griffin: 44, gargoyle: 44, sentinel: 72, imp: 40, hellhound: 36, demonwarrior: 62, demonking: 80 });
+  for (const [k, v] of Object.entries(VAR19)) { if (M3E_DEF[v.base]) M3E_DEF[k] = M3E_DEF[v.base]; MH[k] = Math.round((MH[v.base] || 40) * v.shape[1]); if (SPECIES[v.base]) SPECIES[k] = SPECIES[v.base]; }
+  const _mm = m3eModel; m3eModel = function (type) { const v = VAR19[type]; return _mm.call(this, v ? v.base : type); };
+  const _se = spawnEnemy; spawnEnemy = function (type) { const e = _se.apply(this, arguments); const v = VAR19[type]; if (e && v) { e.shape19 = v.shape; e.tint19 = v.tint; e.hue19 = v.hue || 0; } return e; };
+  window.m3Shape19 = (M, s, n) => { for (let j = 0; j < n; j++) { const o = j * 16; for (let c = 0; c < 4; c++) { M[o + c * 4] *= s[0]; M[o + c * 4 + 1] *= s[1]; M[o + c * 4 + 2] *= s[2]; } } };
+  // ---- spit / spray for the new kinds (every second attack) ----
+  if (window.SPIT12) Object.assign(SPIT12, { siren: [null, '#7dd3fc', 2, 240], crabknight: [null, '#fdba74', 1, 230], zombiehound: ['poison', '#bef264', 1, 240], gemspider: [null, '#e879f9', 2, 250],
+    crystalbeetle: ['ice', '#67e8f9', 1, 230], gargoyle: [null, '#a78bfa', 1, 240], demonwarrior: ['fire', '#fb923c', 2, 260], hellhound: [null, '#fb923c', 1, 270], griffin: [null, '#fde68a', 2, 280] });
+  // ---- new attack styles ----
+  const MA19 = {
+    spikes(e, ang, d, sh) { for (let i = 0; i < 8; i++) sh(ang + i * Math.PI / 4, 230, .55, '#bef264', 7); e.squashX = 1.45; e.squashY = .7; sfx('shot'); e.atkCd = 1.9; },
+    song(e, ang, d, sh, hy) { G.vfx.breaths.push({ x: e.x, y: hy, angle: ang, length: 110 * K, spread: .5, life: .4, maxLife: .4, kind: 'hydro' }); for (const o of [-.3, 0, .3]) sh(ang + o, 215, .8, '#7dd3fc', 9); sfx('magic'); e.atkCd = 1.9; },
+    arrow(e, ang, d, sh) { sh(ang, 380, 1, '#e5e7eb', 5); later(.22, () => { if (e.dyingTimer > 0) return; const a2 = Math.atan2(P.y - e.y, P.x - e.x); sh(a2, 380, .8, '#93c5fd', 5); }); sfx('shot'); e.atkCd = 1.75; },
+    feathers(e, ang, d, sh) { for (const o of [-.24, -.08, .08, .24]) sh(ang + o, 300, .6, '#bae6fd', 6); sfx('swing'); e.atkCd = 1.8; },
+    dive(e, ang, d, sh, hy) { e.chargeDirX = Math.cos(ang); e.chargeDirY = Math.sin(ang); e.chargeTime = .44; G.vfx.charges.push({ x: e.x, y: hy, angle: ang, length: 95 * K, life: .35, maxLife: .35, color: '#bae6fd' }); sfx('swing'); e.atkCd = 2; },
+    ram(e, ang, d, sh, hy) { e.chargeDirX = Math.cos(ang); e.chargeDirY = Math.sin(ang); e.chargeTime = .4; G.vfx.charges.push({ x: e.x, y: hy, angle: ang, length: 85 * K, life: .35, maxLife: .35, color: '#22d3ee' }); sfx('swing'); e.atkCd = 2.1; },
+    fireball(e, ang, d, sh, hy) { G.vfx.breaths.push({ x: e.x + Math.cos(ang) * 14, y: hy, angle: ang, length: 70, spread: .35, life: .26, maxLife: .26, kind: 'fire' }); sh(ang, 270, 1.15, '#fb923c', 11); sfx('magic'); e.atkCd = 1.8; },
+    soulfire(e, ang, d, sh, hy) { const n = 12; for (let i = 0; i < n; i++) sh(ang + i * TAU / n, 200, .6, '#c084fc', 9);
+      G.vfx.breaths.push({ x: e.x + Math.cos(ang) * 24, y: hy, angle: ang, length: 200 * K, spread: .5, life: .55, maxLife: .55, kind: 'dark' }); if (d < 200 * K + P_R && angDiff(ang, Math.atan2(P.y - e.y, P.x - e.x)) < .55) damagePlayer(e.atk * 1.15, e.x, e.y); sfx('magic'); e.atkCd = 2.1; },
+    icebreath(e, ang, d, sh, hy) { for (const o of [-.38, 0, .38]) { G.vfx.breaths.push({ x: e.x + Math.cos(ang + o) * 26, y: hy - 10, angle: ang + o, length: 175 * K, spread: .32, life: .55, maxLife: .55, kind: 'ice' }); }
+      if (d < 175 * K + P_R && angDiff(ang, Math.atan2(P.y - e.y, P.x - e.x)) < .62) damagePlayer(e.atk * 1.2, e.x, e.y); sfx('magic'); e.atkCd = 2.1; },
+    holyspear(e, ang, d, sh, hy) { const tx = P.x, ty = P.y; for (let i = 0; i < 3; i++) { const x = tx + (i ? rand(-90, 90) : 0), y = ty + (i ? rand(-60, 60) : 0);
+        addFx({ type: 'ring', x, y, r: 60, col: '#fde68a', dur: .5 }); later(.5 + i * .12, () => { if (typeof beam === 'function') beam(x, y, 36, '#fff3b0', .6); fx3Impact(x, y, 'light', 1.2, 60); if (Math.hypot(P.x - x, P.y - y) < 70 + P_R) damagePlayer(e.atk * 1.1, x, y); }); }
+      sh(ang, 320, .7, '#fff3b0', 10); sfx('magic'); e.atkCd = 2.2; },
+    hellslash(e, ang, d, sh, hy) { const r = e.r + 80; G.vfx.strikes.push({ x: e.x, y: hy, angle: ang, range: r * K, life: .42, maxLife: .42, kind: 'scythe', color: '#ff5a1e' }); if (d <= r * K + P_R) damagePlayer(e.atk * 1.25, e.x, e.y);
+      for (let i = 1; i <= 4; i++) later(.15 + i * .1, () => { const x = e.x + Math.cos(ang) * i * 70, y = e.y + Math.sin(ang) * i * 48; fx3Impact(x, y, 'fire', 1.1, 50); if (Math.hypot(P.x - x, P.y - y) < 60 + P_R) damagePlayer(e.atk * .6, x, y); });
+      shake(7); sfx('boom'); e.atkCd = 2; }
+  };
+  const _ma = monsterAttack; monsterAttack = function (e) { const f = MA19[e.attackStyle]; if (!f) return _ma.apply(this, arguments);
+    const ang = Math.atan2(P.y - e.y, P.x - e.x), d = Math.hypot(P.x - e.x, P.y - e.y), hy = e.y - e.R * .7;
+    e.attackAngle = ang; e.attackAnimMax = e.isBoss ? .48 : .38; e.attackAnim = e.attackAnimMax; e.squashX = 1.22; e.squashY = .82;
+    const sh = (a, spd, m, col, r = 7) => G.eprojs.push({ x: e.x, y: e.y, vx: Math.cos(a) * spd * 1.25, vy: Math.sin(a) * spd * 1.25, r: r * 1.3, dmg: e.atk * m, life: 1.8, col });
+    try { f(e, ang, d, sh, hy); } catch (er) { e.atkCd = 1.6; } };
+})();
+
+// ================= SPIRIT SUMMONS (นักอัญเชิญ): monster models drawn as glowing spirits that fight beside the hero =================
+const SUM19 = { list: [], max: 3,
+  K: { griffin: { m: 'griffin', k: 1.7, fly: 34, spd: 260, rng: 150, cd: 1.5, el: 'wind', tint: [1.2, 1.12, .82], name: 'กริฟฟินวายุ' },
+       golem: { m: 'golem', k: 2.05, spd: 150, rng: 90, cd: 1.6, el: 'ice', tint: [.9, 1.35, 2.0], guard: .15, name: 'โกเลมผลึก' },
+       drake: { m: 'wyrmling', k: 2.0, fly: 20, spd: 200, rng: 210, cd: 1.35, el: 'fire', tint: [1.4, .82, .6], name: 'มังกรเพลิงน้อย' },
+       wolf: { m: 'hellhound', k: 1.9, spd: 320, rng: 80, cd: .75, el: 'ice', tint: [.6, .95, 1.5], name: 'หมาป่าวิญญาณ' },
+       bat: { m: 'cavebat', k: 1.2, fly: 40, spd: 340, rng: 70, cd: .6, el: 'wind', tint: [.7, 1.35, 1.2], name: 'ค้างคาวผลึก' },
+       hydra: { m: 'crystalhydra', k: 1.7, spd: 0, rng: 420, cd: .9, el: 'ice', tint: [.6, 1.25, 1.3], name: 'ไฮดราผลึก' },
+       behemoth: { m: 'behemoth', k: 3.4, spd: 620, rng: 0, cd: 9, el: 'wind', tint: [.7, 1.45, .86], name: 'เบเฮมอธเทพ' },
+       dragon: { m: 'bonedragon', k: 3.2, fly: 40, spd: 120, rng: 380, cd: .55, el: 'light', tint: [1.45, 1.25, .62], name: 'มังกรเทพ' } },
+  cap() { return this.max + (S && S.psv && S.psv.p3 ? 1 : 0); },
+  bonus() { const L = (S && S.psv && S.psv.p0) || 0; return 1 + L * .06; },
+  life() { const L = (S && S.psv && S.psv.p1) || 0; return 1 + L * .08; },
+  spawn(kind, o = {}) { const D = this.K[kind]; if (!D || !P) return null; const a = o.ang ?? rand(0, TAU), rr = o.rr ?? 70;
+    const s = { kind, type: D.m, x: P.x + Math.cos(a) * rr, y: P.y + Math.sin(a) * rr * .6, z: D.fly || 0, k: D.k * (o.big || 1), facing: P.face || 1, animT: Math.random() * 6, mvx: 0, mvy: 0, attackAnim: 0, attackAnimMax: .4,
+      telegraphTimer: 0, hitFlash: 0, dyingTimer: 0, tint19: D.tint, hue19: .7, life: (o.life || 10) * (o.fixed ? 1 : this.life()), max: 0, cd: rand(.2, .6), dmg: (o.dmg || S.atk * .5) * this.bonus(), el: o.el || D.el, D, o, t: 0, sum19: 1 };
+    s.max = s.life;
+    if (!o.free) { const mine = this.list.filter(x => !x.o.free); while (mine.length >= this.cap()) { const old = mine.shift(); old.life = Math.min(old.life, .3); } }
+    this.list.push(s); vfxCircle && vfxCircle(s.x, s.y, 60 * s.k / 2, 'mc3', '#86efac', .9, 1.4, 1);
+    gRing(s.x, s.y, 10, 90, .5, '#a7f3d0', 6); for (let i = 0; i < 10; i++) G.parts.push({ x: s.x + rand(-30, 30), y: s.y - rand(0, 60), vx: rand(-30, 30), vy: -rand(60, 160), life: .8, max: .8, col: '#bbf7d0', size: 3, glow: 1 });
+    sfx('magic'); return s; },
+  guard() { let g = 0; for (const s of this.list) if (s.D.guard && s.life > 0) g = Math.max(g, s.D.guard); return g + (P && P.guard19T > 0 ? .3 : 0); },
+  hit(s, x, y, r, mul = 1, o = {}) { let n = 0; for (const e of alive()) if (Math.hypot(e.x - x, e.y - y) < r + e.R) { hitEnemy(e, s.dmg * mul, { el: s.el, skill: 1, kb: o.kb ?? .5, stun: o.stun || 0, ox: s.x, oy: s.y, noHaz: 1 }); n++; } return n; },
+  shot(s, ang, o = {}) { G.projs.push({ x: s.x, y: s.y, h: 30 + (s.z || 0), vx: Math.cos(ang) * (o.spd || 520), vy: Math.sin(ang) * (o.spd || 520), r: o.r || 10, raw: s.dmg * (o.mul || 1), pierce: o.pierce, left: o.range || 520, kind: o.kind || 'orb', el: s.el, skill: 1, hit: new Set(), col: o.col || ELEM[s.el].color, ang, homing: o.homing }); },
+  update(dt) {
+    if (!this.list.length) return; if (!P || P.dead || !G || G.state !== 'play') { if (P && P.dead) this.list.length = 0; return; }
+    for (const s of this.list) { s.t += dt; s.life -= dt; s.cd -= dt; if (s.attackAnim > 0) s.attackAnim -= dt; if (s.hitFlash > 0) s.hitFlash -= dt;
+      const D = s.D, e = nearestEnemy(s.x, s.y, 560) || nearestEnemy(P.x, P.y, 520);
+      let tx = P.x - (P.face || 1) * 60, ty = P.y - 30;
+      if (s.kind === 'behemoth') { const a = s.o.ang ?? 0; s.mvx = Math.cos(a) * D.spd; s.mvy = Math.sin(a) * D.spd * .6; s.x += s.mvx * dt; s.y += s.mvy * dt; s.facing = Math.cos(a) >= 0 ? 1 : -1;
+        if ((s.tick = (s.tick || 0) - dt) <= 0) { s.tick = .12; this.hit(s, s.x, s.y, 110, .35, { kb: 2.4, stun: .4 }); shake(3); if (typeof fx3Ground === 'function') fx3Ground(s.x, s.y, .9); } continue; }
+      if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), want = Math.max(40, D.rng * .75); if (d > want) { tx = e.x - (e.x - s.x) / d * want; ty = e.y - (e.y - s.y) / d * want * .8; } else { tx = s.x; ty = s.y; } }
+      const dx = tx - s.x, dy = ty - s.y, dd = Math.hypot(dx, dy), sp = D.spd * (s.dive > 0 ? 2.4 : 1);
+      if (dd > 8 && D.spd > 0) { const m = Math.min(dd, sp * dt); s.mvx = dx / dd * sp; s.mvy = dy / dd * sp; s.x += dx / dd * m; s.y += dy / dd * m; if (Math.abs(dx) > 4) s.facing = dx > 0 ? 1 : -1; } else { s.mvx = s.mvy = 0; }
+      if (dd > 900) { s.x = P.x - (P.face || 1) * 60; s.y = P.y - 20; }
+      if (D.fly) s.z = D.fly + Math.sin(s.t * 3 + s.animT) * 6 - (s.dive > 0 ? D.fly * Math.sin(Math.min(1, 1 - s.dive / .45) * Math.PI) : 0);
+      if (s.dive > 0) { s.dive -= dt; if (s.dive <= 0) { const n = this.hit(s, s.x, s.y, 90, 1.4, { kb: 1.6, stun: .3 }); fx3Impact(s.x, s.y, s.el, 1.2, 30); gRing(s.x, s.y, 10, 100, .4, '#fde68a', 5); if (n) shake(3); } }
+      if (!e || s.cd > 0) continue; const d = Math.hypot(e.x - s.x, e.y - s.y); if (d > D.rng + e.R) continue;
+      s.cd = D.cd; s.attackAnim = s.attackAnimMax; if (e.x !== s.x) s.facing = e.x > s.x ? 1 : -1; const ang = Math.atan2(e.y - s.y, e.x - s.x);
+      switch (s.kind) {
+        case 'griffin': s.dive = .45; s.mvx = Math.cos(ang) * 400; s.mvy = Math.sin(ang) * 260; break;
+        case 'golem': later(.25, () => { const n = this.hit(s, e.x, e.y, 110, 1.3, { kb: 1.2, stun: .5 }); fx3Impact(e.x, e.y, 'ice', 1.3, 20); gRing(e.x, e.y, 10, 110, .4, '#9fe8ff', 6); if (typeof fx3Ground === 'function') fx3Ground(e.x, e.y, 1); if (n) shake(4); }); break;
+        case 'drake': G.vfx.breaths.push({ x: s.x + Math.cos(ang) * 20, y: s.y - 30 - s.z, angle: ang, length: 190, spread: .45, life: .45, maxLife: .45, kind: 'fire' });
+          for (let k = 0; k < 3; k++) later(.08 + k * .1, () => { for (const t of alive()) { const dd2 = Math.hypot(t.x - s.x, t.y - s.y); if (dd2 < 200 + t.R && angDiff(Math.atan2(t.y - s.y, t.x - s.x), ang) < .5) hitEnemy(t, s.dmg * .45, { el: 'fire', skill: 1, kb: .2, noHaz: 1, ox: s.x, oy: s.y }); } }); break;
+        case 'wolf': this.hit(s, e.x, e.y, 60, 1, { kb: .6 }); fx3Impact(e.x, e.y, 'ice', .6, 30); break;
+        case 'bat': this.hit(s, e.x, e.y, 50, 1, { kb: .2 }); fx3Impact(e.x, e.y, 'wind', .4, 40); break;
+        case 'hydra': for (const o of [-.25, 0, .25]) this.shot(s, ang + o, { kind: 'frost', spd: 600, r: 10, mul: .45 }); break;
+        case 'dragon': G.vfx.breaths.push({ x: s.x + Math.cos(ang) * 30, y: s.y - 40 - s.z, angle: ang, length: 380, spread: .4, life: .5, maxLife: .5, kind: 'soulbone' });
+          later(.12, () => { for (const t of alive()) { const dd2 = Math.hypot(t.x - s.x, t.y - s.y); if (dd2 < 380 + t.R && angDiff(Math.atan2(t.y - s.y, t.x - s.x), ang) < .42) hitEnemy(t, s.dmg, { el: 'light', skill: 1, kb: .6, noHaz: 1, ox: s.x, oy: s.y }); } }); break;
+      } }
+    for (const s of this.list) if (s.life <= 0 && !s.gone) { s.gone = 1; for (let i = 0; i < 12; i++) G.parts.push({ x: s.x + rand(-30, 30), y: s.y - s.z - rand(0, 70), vx: rand(-40, 40), vy: -rand(50, 140), life: .7, max: .7, col: '#bbf7d0', size: 3, glow: 1 }); }
+    this.list = this.list.filter(s => s.life > 0);
+  },
+  draw(g, s, T) {
+    const fade = Math.min(1, s.life / .35, s.t / .25); g.save();
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = .45 * fade; g.fillStyle = 'rgba(120,255,190,.5)'; g.beginPath(); g.ellipse(s.x, s.y, 26 * s.k / 2, 8 * s.k / 2, 0, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = .82 * fade; g.translate(s.x, s.y - s.z);
+    try { m3eDraw(g, s, T, null); } catch (e) { }
+    if (s._m3c) { const m = M3E.models[s.type]; if (m && m.ok !== false) { const D = M3E_DEF[s.type], H = (MH[s.type] || 40) * s.k * (D.hf || 1), Dz = H / (m.hN * Math.cos(M3E.el) * M3E.sc / 2);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = .28 * fade * (.8 + .2 * Math.sin(T * 5 + s.animT)); g.drawImage(s._m3c, -Dz / 2, -Dz * (1 - M3E.off) / 2, Dz, Dz); } }
+    g.restore();
+    if (Math.random() < .3) G.parts.push({ x: s.x + rand(-20, 20), y: s.y - s.z - rand(10, 60), vx: rand(-10, 10), vy: -rand(20, 50), life: .6, max: .6, col: '#a7f3d0', size: 2, glow: 1 });
+  }
+};
+window.SUM19 = SUM19;
+{ const _dp = damagePlayer; damagePlayer = function (raw) { const g = SUM19.guard(); if (g > 0) arguments[0] = raw * (1 - Math.min(.6, g)); return _dp.apply(this, arguments); };
+  const _he = hitEnemy; hitEnemy = function (e, raw, o = {}) { const hp0 = e.hp, r = _he.apply(this, arguments);
+    if (P && P.ls19T > 0 && e.hp < hp0 && S) { const v = Math.max(1, Math.round((hp0 - Math.max(0, e.hp)) * .08)); S.hp = Math.min(S.maxHp, S.hp + v); } return r; }; }
+
+// ================= NEW CLASSES: นักเคียวธาตุมืด (scythe / darkreaper) & นักอัญเชิญ (summoner) =================
+(function v19Classes() {
+  const forms = (names, base, step, descs) => names.map((n, i) => ({ tier: i + 1, unlockLevel: i + 1, name: n, desc: descs[i], dmgMult: +(base + step * i).toFixed(2) }));
+  const sk = (id, name, short, el, cost, cd, desc, accent, fnames, base, step, fdesc, ult) => ({ id, name, shortName: short, iconKey: ult ? 'ultimate' : id, element: el, cost, cd, desc, accent, forms: forms(fnames, base, step, fdesc), ...(ult ? { isUltimate: true } : {}) });
+  XD.CLASSES.darkreaper = {
+    key: 'darkreaper', name: 'Dark Reaper', thName: 'นักเคียวธาตุมืด', tagline: 'Dark Reaper · ยมทูตเคียวรัตติกาล',
+    desc: 'นักสู้เคียวยักษ์ธาตุมืด กวาดเคียวเป็นวงกว้าง ดึงศัตรูด้วยโซ่วิญญาณ ดูดเลือดจากทุกการโจมตี ยิ่งสู้ยิ่งอึด เหมาะกับการลุยกลางฝูงมอน',
+    pros: ['ฟันวงกว้าง เก็บมอนทั้งฝูงได้ในทีเดียว', 'ดูดเลือดจากดาเมจ ยืนสู้ได้นานโดยไม่ต้องพึ่งยา'], cons: ['จังหวะฟันหนัก ช้ากว่าดาบคู่', 'ต้องเข้าใกล้ศัตรูระยะกลาง'],
+    traits: { hpMult: 1.06, defMult: 1.0, dmgTakenMult: .96, critMult: 1.95, armorPen: .1, dashCdMult: .88, atkCdMult: .96, closeRangePenalty: false, baseElement: 'dark' },
+    color: '#a855f7', hair: '#1f1530', cape: '#3b0764', range: 96, ranged: false, speed: 148, comboMaxSteps: 4,
+    baseStats: { str: 14, dex: 11, con: 12, int: 8 }, ratings: { atk: 86, crit: 76, def: 72, spd: 74 },
+    skills: [
+      sk('k1', 'เคียวจันทร์ดับ', 'เคียวจันทร์', 'dark', 12, 3.6, 'กวาดเคียวรอบตัวเป็นวงจันทร์ดับ แล้วปล่อยคลื่นเคียวเงาพุ่งไปข้างหน้า', '#a855f7',
+        ['เคียวจันทร์ดับ', 'เคียวจันทร์เสี้ยว', 'เคียวจันทร์คู่', 'เคียวจันทร์มรณะ', 'เคียวจันทร์สิ้นแสง'], 2.6, .4, ['คลื่นเคียว 1 ระลอก', 'วงกว้างขึ้น', 'คลื่นเคียว 2 ระลอก', '+ ดูดเลือด', 'คลื่นเคียว 3 ระลอก']),
+      sk('k2', 'โซ่วิญญาณ', 'โซ่วิญญาณ', 'dark', 14, 5.5, 'เหวี่ยงโซ่วิญญาณเกี่ยวศัตรูในแนวตรง กระชากเข้าหาตัวแล้วฟันซ้ำ', '#c084fc',
+        ['โซ่วิญญาณ', 'โซ่วิญญาณคู่', 'โซ่ยมโลก', 'โซ่ยมโลกพันธนาการ', 'โซ่ราชันย์ยมทูต'], 2.4, .4, ['ระยะ 420', 'มึนงงนานขึ้น', 'ระยะ 500', '+ ฟันซ้ำแรงขึ้น', 'ดึงทั้งแนว + ระเบิดเงา']),
+      sk('k3', 'ม่านเงาอมตะ', 'ม่านเงา', 'dark', 15, 10, 'กลายเป็นเงาอมตะชั่วครู่ พุ่งทะลุศัตรูทิ้งรอยเฉือน แล้วดูดเลือด 8% ของดาเมจนาน 8 วินาที', '#6b21a8',
+        ['ม่านเงา', 'ม่านเงาอมตะ', 'เงาสังหาร', 'เงาสังหารพันรอย', 'ร่างเงานิรันดร์'], 1.8, .3, ['อมตะ 1.2 วิ', 'พุ่งไกลขึ้น', 'ดูดเลือดนานขึ้น', 'รอยเฉือนแรงขึ้น', 'อมตะ 1.7 วิ']),
+      sk('k4', 'ทุ่งวิญญาณ', 'ทุ่งวิญญาณ', 'dark', 18, 8, 'ปักเคียวลงดิน เปิดวังวนวิญญาณดูดศัตรูเข้ามา ฟื้น HP ทุกครั้งที่วังวนกระทบศัตรู', '#7c3aed',
+        ['ทุ่งวิญญาณ', 'ทุ่งวิญญาณมืด', 'สุสานวิญญาณ', 'สุสานวิญญาณใหญ่', 'นรกวิญญาณ'], 3.0, .5, ['2.8 วินาที', 'ดูดแรงขึ้น', '3.4 วินาที', 'ฟื้นฟูมากขึ้น', '4 วินาที + วงกว้าง']),
+      sk('k5', 'ยมทูตรัตติกาล', 'อัลติเมท', 'dark', 0, 16, 'อัลติเมท: อัญเชิญเงายมทูตยักษ์กวาดเคียวทั้งจอ 2 ครั้ง ศัตรูที่ HP ต่ำกว่า 15% ถูกประหารทันที (ยกเว้นบอส)', '#e9d5ff',
+        ['ยมทูตรัตติกาล', 'ยมทูตจันทร์ดับ', 'ยมทูตสุริยคราส', 'ราชันย์ยมโลก', 'เทพแห่งความตาย'], 9, 1.6, ['ปลดล็อก', 'แรงขึ้น', 'วงกว้างขึ้น', 'ประหารที่ 20%', 'สุดยอด'], 1)
+    ]
+  };
+  XD.CLASSES.summoner = {
+    key: 'summoner', name: 'Summoner', thName: 'นักอัญเชิญวิญญาณ', tagline: 'Spirit Summoner · ผู้ทำพันธะกับวิญญาณ',
+    desc: 'จอมเวทผู้ทำพันธะกับวิญญาณสัตว์ อัญเชิญกริฟฟิน โกเลม มังกรน้อยมาสู้เคียงข้าง (สูงสุด 3 ตัว) ตัวเองยิงเวทรูนจากคัมภีร์ ยิ่งเรียกมากยิ่งได้เปรียบ',
+    pros: ['วิญญาณช่วยสู้ ดึงความสนใจและทำดาเมจต่อเนื่อง', 'โกเลมช่วยลดดาเมจที่ได้รับ ยืนระยะได้ดี'], cons: ['ตัวเองบอบบาง พลังป้องกันต่ำ', 'ต้องรอวิญญาณเข้าตี ดาเมจแรกช้า'],
+    traits: { hpMult: .96, defMult: .9, dmgTakenMult: 1.0, critMult: 1.75, armorPen: .06, dashCdMult: .95, atkCdMult: 1.0, closeRangePenalty: false, baseElement: 'wind' },
+    color: '#34d399', hair: '#10b981', cape: '#065f46', range: 470, ranged: true, speed: 142, comboMaxSteps: 3,
+    baseStats: { str: 7, dex: 10, con: 11, int: 15 }, ratings: { atk: 74, crit: 60, def: 58, spd: 70 },
+    skills: [
+      sk('u1', 'อัญเชิญกริฟฟินวายุ', 'กริฟฟิน', 'wind', 14, 7, 'อัญเชิญวิญญาณกริฟฟินบินโฉบโจมตีศัตรูเป็นวง นาน 10 วินาที', '#fde68a',
+        ['กริฟฟินวายุ', 'กริฟฟินพายุ', 'กริฟฟินทองคำ', 'กริฟฟินคู่', 'ราชากริฟฟิน'], 2.2, .35, ['10 วินาที', 'โฉบแรงขึ้น', '12 วินาที', 'เรียก 2 ตัว', 'ร่างยักษ์']),
+      sk('u2', 'อัญเชิญโกเลมผลึก', 'โกเลม', 'ice', 16, 12, 'อัญเชิญโกเลมผลึกทุบพื้นทำให้มึนงง ระหว่างที่อยู่ ลดดาเมจที่ได้รับ 15% นาน 14 วินาที', '#9fe8ff',
+        ['โกเลมผลึก', 'โกเลมผลึกใหญ่', 'โกเลมเพชร', 'โกเลมเพชรยักษ์', 'ราชาโกเลม'], 2.0, .3, ['14 วินาที', 'ทุบแรงขึ้น', '16 วินาที', 'ร่างใหญ่ขึ้น', 'ร่างยักษ์']),
+      sk('u3', 'อัญเชิญมังกรเพลิงน้อย', 'มังกรเพลิง', 'fire', 15, 9, 'อัญเชิญมังกรน้อยบินพ่นไฟใส่ศัตรูเป็นกรวยต่อเนื่อง นาน 10 วินาที', '#fb923c',
+        ['มังกรเพลิงน้อย', 'มังกรเพลิง', 'มังกรเพลิงคู่', 'มังกรอัคคี', 'ราชามังกรอัคคี'], 2.4, .4, ['10 วินาที', 'ไฟแรงขึ้น', 'เรียก 2 ตัว', '12 วินาที', 'ร่างยักษ์']),
+      sk('u4', 'คำสาปพันธนาการ', 'พันธนาการ', 'wind', 12, 6, 'เปิดคัมภีร์ปล่อยโซ่รูนตรึงศัตรูรอบตัวให้มึนงง แล้วระเบิดลมรูน', '#6ee7b7',
+        ['คำสาปพันธนาการ', 'โซ่รูนมรกต', 'พันธนาการวิญญาณ', 'คุกรูนนิรันดร์', 'คำสาปจ้าวพันธะ'], 2.8, .45, ['มึนงง 0.9 วิ', 'วงกว้างขึ้น', 'มึนงง 1.2 วิ', '+ ระเบิดซ้ำ', 'มึนงง 1.5 วิ']),
+      sk('u5', 'อัญเชิญเบเฮมอธเทพ', 'อัลติเมท', 'wind', 0, 18, 'อัลติเมท: อัญเชิญวิญญาณเบเฮมอธยักษ์วิ่งชนทุกอย่างข้างหน้า พร้อมพายุรูนถล่มทั่วบริเวณ', '#a7f3d0',
+        ['เบเฮมอธเทพ', 'เบเฮมอธพายุ', 'เบเฮมอธมรกต', 'ฝูงเบเฮมอธ', 'จ้าวแห่งพันธะ'], 8.5, 1.5, ['ปลดล็อก', 'แรงขึ้น', 'พายุใหญ่ขึ้น', 'เรียก 2 ตัว', 'สุดยอด'], 1)
+    ]
+  };
+  // apply the same class-wide buffs the original eight received
+  for (const x of [XD.CLASSES.darkreaper, XD.CLASSES.summoner]) for (const s of x.skills) { s.cd = Math.round(s.cd * BUFF.skillCd * 100) / 100; if (s.cost) s.cost = Math.max(1, Math.round(s.cost * BUFF.skillCost)); for (const f of s.forms) f.dmgMult = Math.round(f.dmgMult * BUFF.skillDmg * 100) / 100; }
+  const cat = (c, r, e, l) => ({ common: c, rare: r, epic: e, legendary: l });
+  XEQ.WEAPON_CATALOG.darkreaper = cat(['เคียวไม้ฝึกหัด', 'เคียวเกี่ยวข้าวเก่า', 'เคียวเหล็กหยาบ', 'เคียวกระดูกสัตว์'], ['เคียวเหล็กกล้า', 'เคียวเงาจันทร์', 'เคียวโซ่ดำ', 'เคียวนักล่าวิญญาณ'],
+    ['เคียวยมทูตรัตติกาล', 'เคียวโลหิตจันทรา', 'เคียวคริสตัลมืด', 'เคียวพายุวิญญาณ'], ['เคียวราชันย์ยมโลก', 'เคียวสุริยคราส', 'เคียวเทพแห่งความตาย', 'เคียวจันทร์ดับนิรันดร์']);
+  XEQ.ARMOR_CATALOG.darkreaper = cat(['ชุดหนังผู้ฝึกเคียว', 'เสื้อคลุมดำขาด', 'ชุดเกราะเบามืด'], ['ชุดเกราะเงาจันทร์', 'ชุดคลุมนักล่าวิญญาณ', 'ชุดเกราะโซ่ดำ'],
+    ['ชุดเกราะยมทูตรัตติกาล', 'ชุดคลุมโลหิตจันทรา', 'ชุดเกราะคริสตัลมืด'], ['ชุดเกราะราชันย์ยมโลก', 'ชุดคลุมสุริยคราส', 'ชุดเกราะเทพแห่งความตาย']);
+  XEQ.WEAPON_CATALOG.summoner = cat(['คัมภีร์ผ้าฝึกหัด', 'คทาไม้อัญเชิญ', 'คัมภีร์หนังเก่า', 'คทากิ่งไม้วิญญาณ'], ['คัมภีร์รูนมรกต', 'คทาคริสตัลพันธะ', 'คัมภีร์ภูตป่า', 'คทาขนนกกริฟฟิน'],
+    ['คัมภีร์พันธะวิญญาณ', 'คทามังกรเพลิง', 'คัมภีร์โกเลมผลึก', 'คทาพายุมรกต'], ['คัมภีร์จ้าวแห่งพันธะ', 'คทามังกรเทพ', 'คัมภีร์เบเฮมอธเทพ', 'คทาราชาวิญญาณ']);
+  XEQ.ARMOR_CATALOG.summoner = cat(['ชุดคลุมผ้าฝึกหัด', 'ชุดคลุมนักอัญเชิญ', 'ชุดผ้าป่านภูตป่า'], ['ชุดคลุมรูนมรกต', 'ชุดคลุมขนนกกริฟฟิน', 'ชุดคลุมคริสตัล'],
+    ['ชุดคลุมพันธะวิญญาณ', 'ชุดคลุมมังกรเพลิง', 'ชุดคลุมพายุมรกต'], ['ชุดคลุมจ้าวแห่งพันธะ', 'ชุดคลุมมังกรเทพ', 'ชุดคลุมราชาวิญญาณ']);
+  if (typeof ITM !== 'undefined') { Object.assign(ITM.WKEY, { darkreaper: 'spear', summoner: 'staff' }); Object.assign(ITM.AKEY, { darkreaper: 'light', summoner: 'robe' }); Object.assign(ITM.WTH, { darkreaper: 'เคียว', summoner: 'คัมภีร์' }); }
+  // ---------- game-side registration ----------
+  CLASS_ORDER.push('scythe', 'summoner'); XKEY.scythe = 'darkreaper'; XKEY.summoner = 'summoner';
+  CLASSES.scythe = { name: 'นักเคียวธาตุมืด', en: 'Dark Reaper', face: 1, color: '#a855f7', wIcon: '🌙', basic: { kind: 'arc', range: 124, angle: 2.6 } };
+  CLASSES.summoner = { name: 'นักอัญเชิญ', en: 'Summoner', face: 1, color: '#34d399', wIcon: '📖', basic: { kind: 'magic', range: 470 } };
+  CSTEPS.scythe = 4; CSTEPS.summoner = 3;
+  BASIC.scythe = { d: [.42, .42, .48, .62], m: [1.1, 1.1, 1.3, 2.2], lunge: [10, 10, 12, 22], el: s => s >= 2 ? 'dark' : 'physical', k: 1 };
+  BASIC.summoner = { d: [.44, .44, .62], m: [1.05, 1.05, 1.9], lunge: [0, 0, 0], el: () => 'wind', k: 1 };
+  DODGE_TYPE.scythe = 'roll'; DODGE_TYPE.summoner = 'warp';
+  DEFAULT_NAMES.scythe = 'โนวา'; DEFAULT_NAMES.summoner = 'ลิเนีย';
+  SKILL_ICONS.scythe = ['🌙', '⛓️', '🌑', '🌀', '💀']; SKILL_ICONS.summoner = ['🦅', '🗿', '🐉', '📖', '🐂'];
+  LOOKS.scythe = Object.assign({}, LOOKS.spear, { skin: '#f3dccf', hair: '#2a1f3a', hairL: '#6b4a8a', hairD: '#120b1a', eye: '#a855f7', under: '#1a1024', chest: '#3b1a5a', trim: '#c0c0d0', belt: '#6b4a8a', pants: '#1a1024', boot: '#24182e', sleeve: '#2a1a3a', gaunt: '#3b1a5a', hand: '#2a1a3a', gem: '#a855f7' });
+  LOOKS.summoner = Object.assign({}, LOOKS.mage, { skin: '#ffe4d4', hair: '#10b981', hairL: '#6ee7b7', hairD: '#065f46', eye: '#f5b92a', under: '#f4f6ef', chest: '#1f8a5a', trim: '#d6ae4e', belt: '#7a4a2a', pants: '#f4f6ef', boot: '#7a4a2a', sleeve: '#f4f6ef', gaunt: '#7a4a2a', hand: '#ffe4d4', gem: '#34d399' });
+  RIGS.scythe = RIGS.spear; RIGS.summoner = RIGS.mage;
+  Object.assign(HAT_OF, { scythe: HAT_OF.spear, summoner: HAT_OF.mage });
+  Object.assign(ART_BG, { scythe: ['#120820', '#a855f7'], summoner: ['#06201a', '#34d399'] });
+  Object.assign(VFX_WTYPE, { scythe: 'hSlash', summoner: 'hFlash' });
+  Object.assign(SND_SWING, { scythe: ['sw_heavy', .95], summoner: ['sw_magic', 1.05] }); Object.assign(SND_HIT, { scythe: 'h_slash', summoner: 'h_magic' });
+  Object.assign(CUT_META, { scythe: { ult: { f: [.27, .4], w: [.75, .6] }, sss: { f: [.5, .34], w: [.42, .85] } }, summoner: { ult: { f: [.22, .26], w: [.7, .4] }, sss: { f: [.45, .43], w: [.42, .2] } } });
+  CUT_STYLE.scythe = CUT_STYLE.greatsword; CUT_STYLE.summoner = CUT_STYLE.mage;
+  Object.assign(CUT_PAL, { scythe: ['#a855f7', '#f0d9ff', '#12061f'], summoner: ['#34d399', '#e8fff4', '#04140e'] });
+  if (typeof CS12_EX !== 'undefined') Object.assign(CS12_EX, { scythe: [80, 58], summoner: [44, 96] });
+  if (typeof SKI !== 'undefined') SKI.cls.push('scythe', 'summoner');
+  if (typeof SA_SPEC !== 'undefined') { SA_SPEC.scythe = Object.assign({}, SA_SPEC.spear, { w: 'spear' }); SA_SPEC.summoner = Object.assign({}, SA_SPEC.mage); }
+  SKILLS.scythe = [0, 1, 2, 3, 4].map(() => () => { }); SKILLS.summoner = [0, 1, 2, 3, 4].map(() => () => { });
+  R_DEF.scythe = R_DEF.spear.slice(); R_DEF.summoner = R_DEF.mage.slice();   // replaced by CLS_SK below when the class skills install
+  // ---------- 3D: models + Mixamo motion sets ----------
+  const MXN = window.MX19 || {};
+  M3D_DEF.scythe = M3D_MK(() => m3Get('cls_scythe'), { weight: 0.5, carry: 0.75, two: true, name: 'Dark Reaper', pal: {}, trail: [205, 140, 255], root: .2, rooty: .3,
+    idle: ['gs_idle', 0], acts: {}, spin: ['gs_attack', .47, .02], roll: ['mx_roll', .6], raise: ['gs_cast', 1.0] });
+  M3D_DEF.summoner = M3D_MK(() => m3Get('cls_summoner'), { weight: 0.25, carry: 0.6, two: false, name: 'Spirit Summoner', pal: {}, trail: [150, 255, 200],
+    idle: ['mg_idle', 0], acts: {}, spin: ['mg_1h1', .8, .02], roll: ['mx_roll', .6], raise: ['mg_2hcast', .63] });
+  for (const k of ['scythe', 'summoner']) if (MXN[k]) { Object.assign(M3D_DEF[k], MXN[k]); M3D_DEF[k].acts = Object.assign({}, MXN[k].acts); }
+  // ---------- skills ----------
+  const { face, act, pal, ghost, lunge, blast, line, rain, heal, spin, vortex } = SK;
+  const purp = el => pal(el)[1];
+  const crescent = (c, D, T, el) => { const a = aim(420); face(a); act('nova', .55); const R0 = 150 + T * 10;
+    later(.2, () => { hitCircle(P.x, P.y, R0, D(.5), { el, skill: 1, kb: 1.2, melee: 1 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: a, r: R0 * 1.05, arc: 5.8, col: purp(el), dur: .38, big: 1 }); gRing(P.x, P.y, 20, R0, .4, purp(el), 6); shake(5);
+      const n = T >= 5 ? 3 : T >= 3 ? 2 : 1; for (let i = 0; i < n; i++) later(.08 + i * .14, () => shoot({ ang: a + (i - (n - 1) / 2) * .16, speed: 660, raw: D(.5 / n), el, skill: 1, kind: 'crescent', r: 26, pierce: true, range: 560, col: purp(el) }));
+      if (T >= 4) P.ls19T = Math.max(P.ls19T || 0, 3); }); };
+  const soulChain = (c, D, T, el) => { const a = aim(520); face(a); act('stab', .45); const L = T >= 3 ? 500 : 420;
+    later(.16, () => { G.vfx.spears.push({ x: P.x, y: P.y - 50, angle: a, length: L, width: 16, life: .45, maxLife: .45, color: '#c084fc', core: '#f5e8ff' });
+      const ca = Math.cos(a), sa = Math.sin(a), hit = [];
+      for (const e of alive()) { const dx = e.x - P.x, dy = e.y - P.y, pr = dx * ca + dy * sa, pp = Math.abs(-dx * sa + dy * ca); if (pr > 0 && pr < L + e.R && pp < 60 + e.R) hit.push(e); }
+      for (const e of hit) { hitEnemy(e, D(.35), { el, skill: 1, kb: 0, stun: .6 + T * .1 }); if (!e.isBoss) { const tx = P.x + ca * 70, ty = P.y + sa * 50; e.x += (tx - e.x) * .85; e.y += (ty - e.y) * .85; } }
+      later(.22, () => { act('atk2', .35); blast(P.x + ca * 70, P.y + sa * 50, 110 + T * 8, el, D(T >= 4 ? .8 : .6), { kb: 1.5, stun: .3, small: T < 5 }); }); }); };
+  const veil = (c, D, T, el) => { const a = aim(420); face(a); P.invuln = Math.max(P.invuln, 1.2 + T * .1); const sx = P.x, sy = P.y, L = 200 + T * 20; lunge(a, L, .22);
+    for (let i = 0; i < 5; i++) later(i * .05, ghost); later(.25, () => { hitLine(sx, sy, a, L + 40, 100, D(1), { el, skill: 1, kb: .8, stun: .3, melee: 1 }); for (let k = 0; k < 4; k++) later(k * .05, () => addFx({ type: 'xslash', x: sx + Math.cos(a) * L * (k + 1) / 4, y: sy + Math.sin(a) * L * .7 * (k + 1) / 4, ang: a + k, r: 70, arc: 2.6, col: purp(el), dur: .3, flip: k % 2 })); });
+    P.ls19T = Math.max(P.ls19T || 0, 8 + (T >= 3 ? 2 : 0)); text(P.x, P.y - 150, 'ดูดเลือด 8%', '#e9d5ff', 15); };
+  const field = (c, D, T, el) => { const a = aim(300); face(a); act('slam', .5); const x = P.x + Math.cos(a) * 80, y = P.y + Math.sin(a) * 55, dur = 2.8 + T * .3, r = 170 + (T >= 5 ? 40 : 0), n = Math.round(dur / .25);
+    later(.3, () => { vortex(x, y, r, dur, el); addDecal && addDecal(x, y, r * .7, 'crack', 6);
+      for (let k = 0; k < n; k++) later(k * .25, () => { let hits = 0; for (const e of alive()) { const d = Math.hypot(e.x - x, e.y - y); if (d < r * 1.6 && !e.isBoss) { e.x += (x - e.x) * .14; e.y += (y - e.y) * .14; } if (d < r + e.R) { hitEnemy(e, D(1 / n), { el, skill: 1, kb: 0, noHaz: 1 }); hits++; } }
+        if (hits) heal(.003 * Math.min(4, hits) * (1 + T * .2)); }); }); };
+  const eclipse = (c, D, T, el) => { act('nova', .8); G.flash = Math.max(G.flash || 0, .3); P.invuln = Math.max(P.invuln, 1.6); const R1 = 380 + T * 20, ex = T >= 4 ? .2 : .15;
+    for (let w = 0; w < 2; w++) later(.25 + w * .5, () => { hitCircle(P.x, P.y, R1, D(.42), { el, skill: 1, kb: 1.8, ult: 1 }); addFx({ type: 'bigslash', x: P.x, y: P.y, ang: w * Math.PI, r: R1, arc: 6.2, col: '#c084fc', dur: .5, big: 1 }); gRing(P.x, P.y, 40, R1, .6, '#a855f7', 10); shake(10); sfx('boom'); });
+    later(1.1, () => { for (const e of alive()) if (!e.isBoss && e.hp < e.maxHp * ex && Math.hypot(e.x - P.x, e.y - P.y) < R1 + 80) { hitEnemy(e, e.maxHp * 20, { el, skill: 1, ult: 1 }); fx3Impact(e.x, e.y, 'dark', 1.4, 40); } }); };
+  const wavesR = (c, D, T, el) => { const a = aim(520); face(a); act('atk1', .4); for (let i = 0; i < 3; i++) later(.12 + i * .15, () => shoot({ ang: a + (i - 1) * .12, speed: 700, raw: D(1 / 3), el, skill: 1, kind: 'crescent', r: 28, pierce: true, range: 620, col: purp(el) })); };
+  const whirl = (c, D, T, el) => { spin(1.1 + T * .1, 160, el, D(1), 8, { pull: 1 }); };
+  const claws = (c, D, T, el) => { const a = aim(520); face(a); act('slam', .45); for (let i = 1; i <= 6; i++) later(.15 + i * .07, () => { const x = P.x + Math.cos(a) * i * 70, y = P.y + Math.sin(a) * i * 48; fx3Impact(x, y, 'dark', 1, 70); hitCircle(x, y, 70, D(1 / 6), { el, skill: 1, stun: .25, noHaz: 1 }); }); };
+  const drain = (c, D, T, el) => { const a = aim(500); face(a); act('nova', .5); later(.2, () => { G.vfx.spears.push({ x: P.x, y: P.y - 50, angle: a, length: 460, width: 40, life: .6, maxLife: .6, color: '#e11d48', core: '#ffe4e6' }); const n = hitLine(P.x, P.y, a, 460, 90, D(1), { el, skill: 1, kb: .3 }); heal(.04 + .02 * Math.min(5, n)); }); };
+  const bloodMoon = (c, D, T, el) => { act('nova', .6); later(.3, () => { blast(P.x, P.y, 240, el, D(1), { kb: 2, stun: .5 }); for (let i = 0; i < 10; i++) { const b = i / 10 * TAU; fx3Impact(P.x + Math.cos(b) * 170, P.y + Math.sin(b) * 110, 'fire', .8, 60); } heal(.06); }); };
+  const hellGate = (c, D, T, el) => { const e = nearestEnemy(P.x, P.y, 600), x = e ? e.x : P.x + P.fx * 200, y = e ? e.y : P.y; act('nova', .5); vortex(x, y, 150, 2.4, el);
+    for (let k = 0; k < 10; k++) later(.2 + k * .2, () => { const b = rand(0, TAU), d = rand(0, 120), X = x + Math.cos(b) * d, Y = y + Math.sin(b) * d * .6; fx3Impact(X, Y, 'dark', 1, 50); hitCircle(X, Y, 80, D(.1), { el, skill: 1, stun: .3, noHaz: 1 }); }); };
+  CLS_SK.scythe = { base: [[crescent, 'dark', 'เคียวจันทร์ดับ', 'เคียวจันทร์', 'กวาดเคียวรอบตัวเป็นวงจันทร์ดับ แล้วปล่อยคลื่นเคียวเงาพุ่งไปข้างหน้า', 'คลื่นเคียวมากขึ้น + ดูดเลือด'],
+      [soulChain, 'dark', 'โซ่วิญญาณ', 'โซ่วิญญาณ', 'เหวี่ยงโซ่วิญญาณเกี่ยวศัตรูในแนวตรง กระชากเข้าหาตัวแล้วฟันซ้ำ', 'ระยะไกลขึ้น + มึนงงนานขึ้น'],
+      [veil, 'dark', 'ม่านเงาอมตะ', 'ม่านเงา', 'อมตะชั่วครู่ พุ่งทะลุศัตรูทิ้งรอยเฉือน แล้วดูดเลือด 8% ของดาเมจนาน 8 วินาที', 'พุ่งไกลขึ้น + ดูดเลือดนานขึ้น'],
+      [field, 'dark', 'ทุ่งวิญญาณ', 'ทุ่งวิญญาณ', 'ปักเคียวลงดิน เปิดวังวนดูดศัตรูเข้ามา ฟื้น HP ทุกครั้งที่กระทบ', 'นานขึ้น + วงกว้างขึ้น'],
+      [eclipse, 'dark', 'ยมทูตรัตติกาล', 'ยมทูต', 'อัลติเมท: เงายมทูตยักษ์กวาดเคียวทั้งจอ 2 ครั้ง ประหารศัตรู HP ต่ำกว่า 15%', 'ประหารที่ 20%']],
+    rank: [[wavesR, 'dark', 'คลื่นเคียวเงา', '🌙', 'ปล่อยคลื่นเคียวเงา 3 ระลอกทะลุแนวศัตรู'], [whirl, 'dark', 'หมุนเคียวพายุมืด', '🌀', 'หมุนเคียวเป็นพายุ ดูดศัตรูเข้ามาฟัน'], [claws, 'dark', 'กรงเล็บเงา', '🖤', 'กรงเล็บเงาผุดจากพื้นเป็นแนวยาว'],
+      [drain, 'dark', 'ดูดวิญญาณ', '🩸', 'ลำแสงดูดวิญญาณ ฟื้น HP ตามจำนวนศัตรูที่โดน'], [bloodMoon, 'dark', 'จันทร์เลือด', '🌕', 'ระเบิดพลังจันทร์เลือดรอบตัวและฟื้น HP'],
+      [hellGate, 'dark', 'ประตูยมโลก', '🚪', 'เปิดประตูยมโลก มือเงาผุดขึ้นมาทึ้งศัตรู'], [eclipse, 'dark', 'คืนพระจันทร์ดับ', '🌑', 'สุริยคราส: กวาดเคียวทั้งจอและประหารศัตรู HP ต่ำ']] };
+  // summoner
+  const sumDmg = D => D(.16);
+  const callGriffin = (c, D, T, el) => { act('call', .6); const n = T >= 4 ? 2 : 1; for (let i = 0; i < n; i++) SUM19.spawn('griffin', { life: T >= 3 ? 12 : 10, dmg: sumDmg(D), big: T >= 5 ? 1.35 : 1, ang: Math.PI * (i ? .3 : .7) }); };
+  const callGolem = (c, D, T, el) => { act('call', .6); SUM19.spawn('golem', { life: T >= 3 ? 16 : 14, dmg: sumDmg(D) * 1.2, big: T >= 5 ? 1.35 : T >= 4 ? 1.15 : 1 }); later(.3, () => blast(P.x + P.fx * 60, P.y + P.fy * 40, 120, 'ice', D(.4), { stun: .6, small: 1 })); };
+  const callDrake = (c, D, T, el) => { act('call', .6); const n = T >= 3 ? 2 : 1; for (let i = 0; i < n; i++) SUM19.spawn('drake', { life: T >= 4 ? 12 : 10, dmg: sumDmg(D), big: T >= 5 ? 1.3 : 1, ang: Math.PI * (i ? .2 : .8) }); };
+  const bind = (c, D, T, el) => { act('cast', .5); const r = 180 + T * 12; later(.25, () => { if (typeof vfxCircle === 'function') vfxCircle(P.x, P.y, r, 'mc3', '#6ee7b7', .9, 1.4, 1);
+      for (const e of alive()) if (Math.hypot(e.x - P.x, e.y - P.y) < r + e.R) { e.stunTimer = Math.max(e.stunTimer || 0, .9 + T * .15); G.vfx.spears.push({ x: P.x, y: P.y - 40, angle: Math.atan2(e.y - P.y, e.x - P.x), length: Math.hypot(e.x - P.x, e.y - P.y), width: 8, life: .5, maxLife: .5, color: '#6ee7b7', core: '#ecfdf5' }); }
+      blast(P.x, P.y, r, el, D(T >= 4 ? .7 : 1), { kb: 1.2, stun: .3 }); if (T >= 4) later(.5, () => blast(P.x, P.y, r * .8, el, D(.3), { kb: 1, small: 1 })); }); };
+  const behemothUlt = (c, D, T, el) => { act('call', .8); G.flash = Math.max(G.flash || 0, .25); const a = aim(700); const n = T >= 4 ? 2 : 1;
+    for (let i = 0; i < n; i++) SUM19.spawn('behemoth', { life: 2.4, fixed: 1, free: 1, dmg: D(.16), ang: a, rr: 60, big: 1 });
+    rain(P.x + Math.cos(a) * 200, P.y + Math.sin(a) * 120, 300, 10 + T * 2, 'wind', D(.03), .08, { r: 80 }); };
+  const wolves = (c, D, T, el) => { act('call', .5); for (let i = 0; i < 2; i++) SUM19.spawn('wolf', { life: 8, dmg: D(.12), ang: Math.PI * (i ? .25 : .75), free: 1, fixed: 1 }); };
+  const bats = (c, D, T, el) => { act('cast', .4); for (let i = 0; i < 4; i++) SUM19.spawn('bat', { life: 7, dmg: D(.06), ang: i * TAU / 4, free: 1, fixed: 1 }); };
+  const shieldR = (c, D, T, el) => { act('cast', .5); heal(.14); P.guard19T = 6; P.superArmorT = Math.max(P.superArmorT || 0, 3); if (typeof vfxCircle === 'function') vfxCircle(P.x, P.y, 140, 'mc6', '#a7f3d0', 1.2, 1.4); text(P.x, P.y - 150, 'ลดดาเมจ 30% · 6 วิ', '#a7f3d0', 15); };
+  const diveR = (c, D, T, el) => { act('call', .5); const s = SUM19.spawn('griffin', { life: 5, dmg: D(.3), free: 1, fixed: 1 }); if (s) s.cd = 0; };
+  const pairR = (c, D, T, el) => { act('call', .6); SUM19.spawn('griffin', { life: 9, dmg: D(.12), free: 1, fixed: 1, ang: .5 }); SUM19.spawn('drake', { life: 9, dmg: D(.12), free: 1, fixed: 1, ang: 2.6 }); };
+  const hydraR = (c, D, T, el) => { act('call', .6); const a = aim(300); SUM19.spawn('hydra', { life: 10, dmg: D(.07), free: 1, fixed: 1, ang: a, rr: 90 }); };
+  const dragonR = (c, D, T, el) => { act('call', .8); G.flash = Math.max(G.flash || 0, .25); SUM19.spawn('dragon', { life: 6, dmg: D(.09), free: 1, fixed: 1, rr: 90 }); };
+  CLS_SK.summoner = { base: [[callGriffin, 'wind', 'อัญเชิญกริฟฟินวายุ', 'กริฟฟิน', 'อัญเชิญวิญญาณกริฟฟินบินโฉบโจมตีศัตรู นาน 10 วินาที', 'นานขึ้น + เรียกได้ 2 ตัว'],
+      [callGolem, 'ice', 'อัญเชิญโกเลมผลึก', 'โกเลม', 'อัญเชิญโกเลมผลึกทุบพื้นให้มึนงง ระหว่างที่อยู่ลดดาเมจที่ได้รับ 15%', 'ร่างใหญ่ขึ้น + นานขึ้น'],
+      [callDrake, 'fire', 'อัญเชิญมังกรเพลิงน้อย', 'มังกรเพลิง', 'อัญเชิญมังกรน้อยบินพ่นไฟใส่ศัตรูต่อเนื่อง นาน 10 วินาที', 'เรียกได้ 2 ตัว + ไฟแรงขึ้น'],
+      [bind, 'wind', 'คำสาปพันธนาการ', 'พันธนาการ', 'ปล่อยโซ่รูนตรึงศัตรูรอบตัวให้มึนงง แล้วระเบิดลมรูน', 'วงกว้างขึ้น + มึนงงนานขึ้น'],
+      [behemothUlt, 'wind', 'อัญเชิญเบเฮมอธเทพ', 'เบเฮมอธ', 'อัลติเมท: วิญญาณเบเฮมอธยักษ์วิ่งชนทุกอย่างข้างหน้า พร้อมพายุรูนถล่ม', 'เรียก 2 ตัว + พายุใหญ่ขึ้น']],
+    rank: [[wolves, 'ice', 'หมาป่าวิญญาณคู่', '🐺', 'อัญเชิญหมาป่าวิญญาณ 2 ตัวไล่กัดศัตรู 8 วินาที'], [bats, 'wind', 'ฝูงค้างคาวผลึก', '🦇', 'ปล่อยฝูงค้างคาวผลึก 4 ตัวรุมโจมตี'], [shieldR, 'wind', 'โล่ภูตพิทักษ์', '🛡️', 'ฟื้น HP 14% และลดดาเมจที่ได้รับ 30% นาน 6 วินาที'],
+      [diveR, 'wind', 'กริฟฟินดิ่งพสุธา', '🦅', 'กริฟฟินดิ่งลงโจมตีแรงทันที'], [pairR, 'wind', 'วงเวทอัญเชิญคู่', '✨', 'อัญเชิญกริฟฟินและมังกรเพลิงพร้อมกัน'],
+      [hydraR, 'ice', 'ราชาไฮดราผลึก', '🐲', 'อัญเชิญไฮดราผลึกยิงหนามน้ำแข็งรัวๆ 10 วินาที'], [dragonR, 'light', 'มังกรเทพอัญเชิญ', '🐉', 'อัญเชิญมังกรเทพสีทองพ่นแสงกวาดทั้งแนว']] };
+  // passives (A Lv12 · S Lv25 · SS Lv38 · SSS Lv52)
+  if (typeof PSV !== 'undefined') { const RK = ['A', 'S', 'SS', 'SSS'], mk = a => a.map(([n, fx, d], i) => ({ id: 'p' + i, idx: i, rank: RK[i], lv: PSV_LV[RK[i]], name: n, fx, desc: d }));
+    PSV.scythe = mk([['เก็บเกี่ยววิญญาณ', { lifeSteal: .6 }, 'ทุกการโจมตีดูดพลังชีวิตกลับมา'], ['เงาสังหาร', { critDmg: 8 }, 'คมเคียวหาจุดตายได้แม่นยำ'], ['ผิวเงา', { def: 5, dodgeRate: 1 }, 'ร่างกายกลืนไปกับเงา'], ['ราชันย์ยมทูต', { atk: 4, elemDmg: 4 }, 'พลังแห่งความตายเอ่อล้น']]);
+    PSV.summoner = mk([['สายใยวิญญาณ', { skillDmg: 4 }, 'วิญญาณที่อัญเชิญแรงขึ้น 6% ต่อขั้น'], ['สัญญาอมตะ', { cdr: 2 }, 'วิญญาณอยู่ได้นานขึ้น 8% ต่อขั้น'], ['คัมภีร์ปราชญ์', { sp: 6, energyRegen: 3 }, 'มานาเปี่ยมล้นจากคัมภีร์โบราณ'], ['จ้าวแห่งพันธะ', { atk: 4 }, 'อัญเชิญได้มากขึ้น 1 ตัว และพลังโจมตีเพิ่มขึ้น']]); }
+  // summoner basic: rune bolts from the grimoire (green leaf bolt, twin wind blades, exploding spirit orb)
+  const _db = doBasic; doBasic = function () { if (S.cls !== 'summoner') return _db.apply(this, arguments);
+    if (busy() || P.spin) return; if (P.atkCd > 0) { if (P.atkCd < .2) P.atkQ = true; return; } P.atkQ = false;
+    const tok = P.atkTok = (P.atkTok || 0) + 1, lt = (d, fn) => later(d, () => { if (P.atkTok === tok) fn(); });
+    const steps = 3, cfg = BASIC.summoner; if (P.comboT <= 0) P.combo = 0; const step = P.combo % steps; P.combo = (step + 1) % steps;
+    const spd = 1 / Math.max(.6, S.atkSpeedMult || 1), dur = cfg.d[step] * spd; P.comboT = dur + .7; const raw = S.atk * cfg.m[step] * (P.parryBuffT > 0 ? 1.45 : 1), ang = aim(470);
+    const dl = rigAct(step === 2 ? 'atk2' : step % 2 ? 'atk1' : 'atk0', { d: dur }); P.atkCd = Math.max(dur * .92, dl + .08); P.atkImpact = G.time + dl; if (P.parryBuffT > 0) P.parryBuffT = 0;
+    lt(Math.max(dl * .85, dur * .45), () => {
+      if (step === 0) shoot({ ang, speed: 640, raw: raw * .7, el: 'wind', kind: 'orb', r: 11, range: 470, col: '#6ee7b7', homing: 1 });
+      else if (step === 1) { for (const o of [-.1, .1]) shoot({ ang: ang + o, speed: 680, raw: raw * .4, el: 'wind', kind: 'crescent', r: 16, range: 470, col: '#a7f3d0', pierce: true }); }
+      else { shoot({ ang, speed: 560, raw: raw * .75, el: 'wind', kind: 'orb', r: 16, range: 470, col: '#34d399', explode: 80, homing: 1 }); if (typeof vfxCircle === 'function') vfxCircle(P.x + Math.cos(ang) * 30, P.y + Math.sin(ang) * 20, 50, 'mc3', '#6ee7b7', .5, 2); shake(2); }
+      sfx('magic'); }); };
+})();
+{ const _ud = typeof updateEnemies === 'function' ? updateEnemies : null;
+  if (_ud) updateEnemies = function (dt) { const r = _ud.apply(this, arguments); try { SUM19.update(dt); if (P) { if (P.ls19T > 0) P.ls19T -= dt; if (P.guard19T > 0) P.guard19T -= dt; } } catch (e) { console.warn('sum19', e); } return r; }; }
+// clear the spirits when the map changes
+{ const _lm = loadMap; loadMap = function () { SUM19.list.length = 0; const r = _lm.apply(this, arguments);
+    try { if (S && S.cls === 'summoner') for (const k in SUM19.K) { const D = M3E_DEF[SUM19.K[k].m]; if (D && D.key) m3Get(D.key); } } catch (e) { } return r; }; }
+// boss move sets for the five new bosses (moves borrowed from the old kits, renamed to fit)
+if (typeof BOSS !== 'undefined' && BOSS.KIT) { const K = BOSS.KIT, mv = (n, src, i) => K[src] && K[src][i] ? [n, K[src][i][1]] : null, kit = a => a.filter(Boolean);
+  K.crabking = kit([mv('กระแทกก้ามสามระลอก', 'behemoth', 0), mv('พุ่งชนกระดองปะการัง', 'behemoth', 1), mv('คลื่นทะเลคลั่ง', 'leviathan', 0)]);
+  K.lich = kit([mv('ฝนกระดูกมรณะ', 'bonedragon', 1), mv('วงวิญญาณสาปแช่ง', 'reaper', 1), mv('ตราประทับลิช', 'reaper', 2)]);
+  K.crystalhydra = kit([mv('น้ำวนผลึก', 'leviathan', 1), mv('หนามผลึกทะลวงพื้น', 'leviathan', 2), mv('ลมหายใจเยือกแข็งสามเศียร', 'bonedragon', 0)]);
+  K.sentinel = kit([mv('หอกแสงไล่ล่า', 'thunderlord', 0), mv('ก้าวเทวทูต', 'reaper', 0), mv('กรงแสงศักดิ์สิทธิ์', 'thunderlord', 1)]);
+  K.demonking = kit([mv('กากบาทเพลิงอเวจี', 'bonedragon', 2), mv('ฝนดาวตกนรก', 'behemoth', 2), mv('ลูกแก้วเพลิงจอมมาร', 'thunderlord', 2)]); }
+
 (function wire3D() {
   const _dr = drawRig; drawRig = function (g, x, y, z, face, rig, alpha, ghost) {
     if (!ghost && use3D(rig) && typeof P !== 'undefined' && P && rig === P.rig) {
