@@ -12839,7 +12839,7 @@ function updateDodge(dt) {
   if (d.type === 'roll') { const sp = d.sp0 * Math.pow(1 - u, 1.7) + 40; moveEnt(P, d.dx * sp * dt, d.dy * sp * dt * .85, P_R); P.iframe = u > .12 && u < .78 ? 1 : 0; if (P.iframe) P.invuln = Math.max(P.invuln, dt * 1.5); }
   else if (d.type === 'blink') { const k = 1 - Math.pow(1 - u, 2.2), nx = d.sx + (d.ex - d.sx) * k, ny = d.sy + (d.ey - d.sy) * k; if (canStand(nx, ny, P_R)) { P.x = nx; P.y = ny; } if (P.rig) P.rig.ghosts.push({ x: P.x, y: P.y, z: P.z, face: P.face, J: P.rig.J, life: .28 }); }
   else if (d.type === 'warp') { if (P.hidden <= 0 && !d.moved) { d.moved = 1; P.x = d.ex; P.y = d.ey; } }
-  else if (d.type === 'slide') { const sp = u < .55 ? d.sp0 * (1 - u * .35) : d.sp0 * .8 * Math.pow(1 - (u - .55) / .45, 2.4); moveEnt(P, d.dx * sp * dt, d.dy * sp * dt * .85, P_R); if (Math.random() < .7) fp({ x: P.x, y: P.y, z: 2, vx: -d.dx * 60, vy: -d.dy * 30, vz: rand(10, 30), tex: 'smoke', ramp: ground(), a: .35, size: rand(14, 24), grow: 1.3, life: .5, drag: 2 }); P.face = Math.sign(d.aimX) || P.face; P.fx = d.aimX; P.fy = d.aimY; }
+  else if (d.type === 'slide') { const sp = u < .55 ? d.sp0 * (1 - u * .35) : d.sp0 * .8 * Math.pow(1 - (u - .55) / .45, 2.4); moveEnt(P, d.dx * sp * dt, d.dy * sp * dt * .85, P_R); if (u > .46 && Math.random() < .7) fp({ x: P.x, y: P.y, z: 2, vx: -d.dx * 60, vy: -d.dy * 30, vz: rand(10, 30), tex: 'smoke', ramp: ground(), a: .35, size: rand(14, 24), grow: 1.3, life: .5, drag: 2 }); P.face = Math.sign(d.aimX) || P.face; P.fx = d.aimX; P.fy = d.aimY; }
   if (u >= 1) { const t = d.type; P.dodge = null; P.iframe = 0; P.noBody = false; if (t === 'blink' || t === 'slide') { P.atkCd = Math.min(P.atkCd, 0); } if (t === 'warp') { fx3Impact(P.x, P.y, 'light', .6, 40); } }
 }
 // soft body collision: monsters are solid unless the player is rolling / blinking / warping
@@ -20835,8 +20835,8 @@ function bagBuyHTML() { const cap = bagCap(); return cap >= 200 ? `<span class="
 .cs3stage{position:relative}
 .cs12art{position:absolute;inset:1.5% 3%;display:flex;align-items:center;justify-content:center;opacity:0;transform:translateY(10px) scale(.975);transition:opacity .35s,transform .35s;pointer-events:none}
 .cs12art.in{opacity:1;transform:none}
-.cs12art img{height:100%;max-width:100%;object-fit:contain;border-radius:18px;border:2px solid color-mix(in srgb,var(--c,#f0cd72) 62%,#fff 12%);box-shadow:0 0 0 1px #000a,0 18px 48px #000c,0 0 70px color-mix(in srgb,var(--c,#f0cd72) 38%,transparent)}
-#cs3bg.cs12bg{background-image:var(--bg12)!important;background-size:cover!important;background-position:50% 22%!important;filter:blur(16px) brightness(.46) saturate(1.15);transform:scale(1.14)}
+.cs12art img{height:100%;max-width:100%;object-fit:contain;border-radius:6px;border:6px solid #efe6d2;outline:2px solid color-mix(in srgb,var(--c,#f0cd72) 70%,#000 10%);box-shadow:0 0 0 1px #000a,0 18px 48px #000c,0 0 70px color-mix(in srgb,var(--c,#f0cd72) 38%,transparent)}
+#cs3bg.cs12bg{background-image:var(--bg12)!important;background-size:cover!important;background-position:50% 22%!important;filter:blur(22px) brightness(.32) saturate(.9);transform:scale(1.14)}
 .cs12hexw{display:flex;justify-content:center;margin:0}
 .cs12hex{height:clamp(104px,27vh,200px);width:auto;max-width:100%;overflow:visible}
 .cs12hex text{font:700 10.5px 'Noto Sans Thai',sans-serif;fill:#e9dfc8;text-anchor:middle}
@@ -20978,6 +20978,22 @@ function cs12() {
       if (Sp[0]) G.vfx.breaths.push({ x: e.x + Math.cos(a) * 16, y: hy, angle: a, length: 96, spread: .42, life: .34, maxLife: .34, kind: Sp[0] });
       for (let i = 0; i < Sp[2]; i++) { const b = a + (i - (Sp[2] - 1) / 2) * .26; G.eprojs.push({ x: e.x, y: e.y, vx: Math.cos(b) * Sp[3], vy: Math.sin(b) * Sp[3], r: 9, dmg: e.atk * (.7 / Math.sqrt(Sp[2])), life: 1.6, col: Sp[1] }); } } catch (x) { }
     return r; }; }
+
+// ---- v16: natural dodges — a real tuck-and-roll (mocap) instead of spinning a running pose, and the gunner's back-slide becomes a crouched hop back that lands in a skid ----
+{ const _tg = m3dTarget; m3dTarget = function (m, rig, st, dt) { const D = m.def;
+    if (D && !D._v16) { D._v16 = 1; D.flow = Object.assign({}, D.flow);
+      if (m.clips.mx_roll && !D.flow.roll) D.flow.roll = ['mx_roll', .12, 1.45];
+      if (m.clips.Side_Shot && m.clips.Roll_Dodge) D.flow.slide = ['Side_Shot', .9, 1.15]; }
+    return _tg.apply(this, arguments); };
+  const _ud = updateDodge; updateDodge = function (dt) { const d = P.dodge; _ud.apply(this, arguments);
+    if (!d || d.type !== 'slide') return; const u = Math.min(1, d.t / d.dur);
+    if (u < .46) P.z = Math.sin(u / .46 * Math.PI) * 30;
+    else { if (!d._land) { d._land = 1; P.z = 0; shake(2);
+        for (let i = 0; i < 8; i++) fp({ x: P.x + rand(-10, 10), y: P.y + rand(-4, 4), z: 2, vx: -d.dx * rand(30, 110) + rand(-50, 50), vy: -d.dy * 30 + rand(-20, 20), vz: rand(10, 50), tex: 'smoke', ramp: ground(), a: .45, size: rand(18, 30), grow: 1.5, life: .55, drag: 2.2 }); }
+      P.z = 0; }
+    if (!P.dodge) P.z = 0; };
+  const _dd = doDodge; doDodge = function () { const r = _dd.apply(this, arguments);
+    try { if (P.dodge && P.dodge.type === 'roll' && P.rig && P.rig.clip && P.rig.clip.name === 'roll') P.rig.clip.d = .6; } catch (e) { } return r; }; }
 
 // ================= SANCTUM / TRIAL TOWER ART (Tripo, 2026-12-02): painted rune pillars, statues, braziers, crystals, arches + flagstone / rune tiles / lava / obsidian =================
 // M3REG.sanctum_art = { img: 4×4 keyed prop atlas (256 px cells), meta: [{x,y,w,h,bx,by}], tex: 2×2 seamless 512 px textures (flagstone, rune tiles, lava, obsidian) }
