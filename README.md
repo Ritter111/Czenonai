@@ -18,3 +18,4 @@ This repository only serves the published game so it can be played online. Copyi
 - "Owl sword" by Dark waters will come — https://sketchfab.com/3d-models/owl-sword-f6b0a121e2194d76b3a17a3d76f9fac1
 - "Magic Ring - Red" and "Magic Ring - Green" by Noob Model :D — https://sketchfab.com/koontanch
 - "ICE SHARD" by momawko — https://sketchfab.com/3d-models/ice-shard-f5e3dbe8898041d584e033e7db7ffb5e
+- "Fire tornado" by OPREXT; "Lighting Pack - Chain Lighting" by re1monsen; "Auttm energy ring V2" by ParticleAccelerator5000; "ANIME VFX" by Speedy BOY; "Tree Animate" by RandyGF (all CC-BY-4.0, Sketchfab)
