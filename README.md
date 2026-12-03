@@ -4,6 +4,8 @@
 
 **ทดลองลุคใหม่ v29 (ฉาก 3D) / Try the v29 3D look: https://ritter111.github.io/Czenonai/v29/**
 
+**ทดลองหมู่บ้าน 3D จริง (three.js) / Try the real-3D village: https://ritter111.github.io/Czenonai/town3d/**
+
 เกมแอ็กชัน RPG สำหรับเล่นกับเพื่อน ๆ บนเบราว์เซอร์ (มือถือแนวนอนหรือคอมพิวเตอร์)
 
 ---
