@@ -6,7 +6,7 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.a
 // fetched afterwards in the background, outside waitUntil, so page requests are never held up by it
 let filling = false;
 function fillRest() { if (filling) return; filling = true; caches.open(V).then(async c => { for (const u of ALL) { try { if (!(await c.match(u))) { const x = await fetch(u); if (x.ok) await c.put(u, x); } } catch (e) { } } }); }
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => { const old = ks.filter(k => k !== V);
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => { const old = ks.filter(k => k.startsWith('valoria3d-') && k !== V);
     return Promise.all(old.map(k => caches.delete(k))).then(() => self.clients.claim()).then(() => {
       // an update: pages opened by the previous version reload once, so the new version shows right away
       if (old.length) return self.clients.matchAll({ type: 'window' }).then(cs => cs.forEach(c => { try { c.navigate(c.url); } catch (x) { } })); }); }));
