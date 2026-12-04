@@ -12,6 +12,6 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => { 
       if (old.length) return self.clients.matchAll({ type: 'window' }).then(cs => cs.forEach(c => { try { c.navigate(c.url); } catch (x) { } })); }); }));
   setTimeout(fillRest, 8000); });
 self.addEventListener('message', e => { if (e.data === 'fill') fillRest(); });
-self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || new URL(e.request.url).pathname.includes('/newworlddie/')) return;   // NewWorldDie lives beside Valoria and is not cached by it
   if (e.request.mode === 'navigate') { e.respondWith(fetch(e.request).then(x => { if (x.ok) caches.open(V).then(c => c.put('./', x.clone())); return x; }).catch(() => caches.match('./', { ignoreSearch: true }).then(r => r || caches.match('index.html')))); return; }
   e.respondWith(caches.open(V).then(c => c.match(e.request).then(r => r || fetch(e.request).then(x => { if (x.ok) c.put(e.request, x.clone()); return x; })))); });
