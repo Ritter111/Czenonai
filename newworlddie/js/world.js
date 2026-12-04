@@ -8,10 +8,10 @@ const GN = HALF * 2 / RES + 1;
 const RIDS = Object.keys(REGIONS);
 
 const BCOL = { // [base, variation, accent]
-  meadow: [0x5e9f36, 0x76b443, 0x4d8a2e], moon: [0x2e5e58, 0x3f7a6e, 0x274a52], mesa: [0xc8653a, 0xe08a4e, 0xa94e2c],
+  meadow: [0x9ccf68, 0xb4de7e, 0x8cc25c], moon: [0x2e5e58, 0x3f7a6e, 0x274a52], mesa: [0xc8653a, 0xe08a4e, 0xa94e2c],
   frost: [0xe6eff6, 0xc9dceb, 0xf6fbff], swamp: [0x58692c, 0x6e7f36, 0x435423], coast: [0xe9d59c, 0xf2e2b0, 0xd8c286],
 };
-const GRASS_TINT = { meadow: 0x7fc24a, moon: 0x4b8f86, mesa: 0xe8c06a, frost: 0xeef6ff, swamp: 0x768a33, coast: 0xb9c36a };
+const GRASS_TINT = { meadow: 0x94c962, moon: 0x4b8f86, mesa: 0xe8c06a, frost: 0xeef6ff, swamp: 0x768a33, coast: 0xb9c36a };
 
 // spatial hash for nodes / colliders
 export class Grid {
@@ -209,8 +209,8 @@ function stumpGeo() {
   const g = new THREE.CylinderGeometry(0.3, 0.38, 0.5, 9); g.translate(0, 0.25, 0);
   return paint(g.toNonIndexed(), (c, x, y, z, nx, ny) => c.set(ny > 0.9 ? 0xd8b07a : 0x6b4a2e));
 }
-const windMat = (uni, emissive) => {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.18; }
+const windMat = (uni, emissive, map) => {
+  const m = map ? new THREE.MeshLambertMaterial({ map, color: 0xcfcfcf }) : new THREE.MeshLambertMaterial({ vertexColors: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.18; }
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = uni.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -445,13 +445,14 @@ transformed.xz+=normalize(dp+0.001)*push*position.y*0.9; transformed.y*=1.-push*
     const mk = (geo, mat, o) => { const s = new StreamInst(sc, geo, mat, o); S.push(s); return s; };
     // trees: 3 variants per style
     const tv = (style, n, emissive) => { const m = windMat(uni, emissive); return Array.from({ length: n }, (_, i) => mk(treeGeo(style, 100 + i * 17 + style.length * 3), m)); };
-    const vt = ASSETS.veg.tree ? [mk(ASSETS.veg.tree, windMat(uni))] : null;
+    const vt = ASSETS.veg.tree ? [mk(ASSETS.veg.tree, windMat(uni, 0, ASSETS.veg.tree.userData.map))] : null;
+    const vmat = (g, side) => g && g.userData.map ? new THREE.MeshLambertMaterial({ map: g.userData.map, color: 0xcfcfcf, side: side || THREE.FrontSide }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: side || THREE.FrontSide });
     const T = { round: vt || tv('round', 4), blossom: tv('blossom', 2), tall: tv('tall', 3, 0x0a3040), willow: tv('willow', 3), pine: tv('pine', 3), acacia: tv('acacia', 2) };
     const rk = (style, n, big = 1) => Array.from({ length: n }, (_, i) => mk(rockGeo(style, 300 + i * 29 + style.length, big), lam()));
     const RK = { meadow: rk('meadow', 3), mesa: rk('mesa', 3, 1.1), frost: rk('frost', 3), swamp: rk('swamp', 2), coast: rk('coast', 2, 0.8), moon: rk('moon', 2) };
     const SH = { meadow: mk(shrubGeo(0x3f7a2c, 0x9ccf58, 1), lam(), { shadow: false }), meadow2: mk(shrubGeo(0x4a8a30, 0xb4dc68, 2), lam(), { shadow: false }), moon: mk(shrubGeo(0x1f4f5a, 0x7fc6d0, 3), glow(0x0a3040, 0.3), { shadow: false }), swamp: mk(shrubGeo(0x3a4a1f, 0x8fa64a, 4), lam(), { shadow: false }) };
     const P = {
-      bush: mk(ASSETS.veg.bush || procGeo('bush'), lam()), tallgrass: mk(ASSETS.veg.grass_hi || procGeo('tallgrass'), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { shadow: false }), herb: mk(procGeo('herb'), lam(), { shadow: false }),
+      bush: mk(ASSETS.veg.bush || procGeo('bush'), vmat(ASSETS.veg.bush)), tallgrass: mk(ASSETS.veg.grass_hi || procGeo('tallgrass'), vmat(ASSETS.veg.grass_hi, THREE.DoubleSide), { shadow: false }), herb: mk(procGeo('herb'), lam(), { shadow: false }),
       stick: mk(procGeo('stick'), lam(), { shadow: false }), pebble: mk(procGeo('pebble'), lam(), { shadow: false }), mushroom: mk(procGeo('mushroom'), glow(0x2a8f88)),
       moonleaf: mk(procGeo('moonleaf'), glow(0x3b5fa8)), crystal: mk(procGeo('crystal'), glow(0x3aa7c9)), oreNug: mk(procGeo('oreNug'), glow(0x7a3510), { shadow: false }), cactus: mk(procGeo('cactus'), lam()),
       stump: mk(stumpGeo(), lam()),

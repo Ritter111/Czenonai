@@ -117,9 +117,13 @@ function fitClip(clip, k) {
 }
 export function vegGeo(d) {
   const b = (s, C) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new C(u.buffer); };
-  const P = b(d.pos, Int16Array), N = b(d.nrm, Int16Array), C = b(d.col, Uint8Array), I = b(d.idx, Uint16Array), pos = new Float32Array(P.length), nrm = new Float32Array(N.length), col = new Float32Array(C.length);
+  const P = b(d.pos, Int16Array), N = b(d.nrm, Int16Array), C = d.col ? b(d.col, Uint8Array) : new Uint8Array(0), I = b(d.idx, Uint16Array), pos = new Float32Array(P.length), nrm = new Float32Array(N.length), col = new Float32Array(C.length);
   for (let i = 0; i < P.length; i++) { pos[i] = P[i] / d.k; nrm[i] = N[i] / 32000; } for (let i = 0; i < C.length; i++) col[i] = C[i] / 255;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingBox(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  if (d.col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (d.uv) { const U = b(d.uv, Uint16Array), uv = new Float32Array(U.length); for (let i = 0; i < U.length; i++) uv[i] = U[i] / 65535; g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+  if (d.tex) { const img = new Image(), t = new THREE.Texture(img); img.onload = () => { t.needsUpdate = true; }; img.src = d.tex; t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; g.userData.map = t; }   // v0.4: painted texture kept (4K from Tripo, shipped at 2K/1K)
+  g.computeBoundingBox(); return g;
 }
 export function makeActor(src) {
   const root = SkeletonUtils.clone(src); const nwd = src.userData.nwd, hipK = nwd ? nwd.hipsY / nwd.kayHipsY : 1;
