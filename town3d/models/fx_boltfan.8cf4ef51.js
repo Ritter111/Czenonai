@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_boltfan"] = {"fx":1,"cols":6,"rows":5,"frames":27,"fw":426,"fh":160,"ms":49.74,"tex":"assets/fx_boltfan/tex.bbb54980.webp"};

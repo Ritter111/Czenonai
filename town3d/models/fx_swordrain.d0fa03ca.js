@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_swordrain"] = {"fx":1,"cols":7,"rows":6,"frames":41,"fw":364,"fh":392,"ms":49.34,"tex":"assets/fx_swordrain/tex.ff0d91d4.webp"};

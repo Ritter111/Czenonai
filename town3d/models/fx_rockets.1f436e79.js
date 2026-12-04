@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_rockets"] = {"fx":1,"cols":8,"rows":7,"frames":56,"fw":320,"fh":270,"ms":49.25,"tex":"assets/fx_rockets/tex.4e33c3eb.webp"};

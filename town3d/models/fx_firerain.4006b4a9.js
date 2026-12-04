@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_firerain"] = {"fx":1,"cols":8,"rows":7,"frames":50,"fw":270,"fh":364,"ms":49.46,"tex":"assets/fx_firerain/tex.eedad92f.webp"};

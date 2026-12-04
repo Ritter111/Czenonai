@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_swordring"] = {"fx":1,"cols":5,"rows":5,"frames":25,"fw":512,"fh":296,"ms":48.29,"tex":"assets/fx_swordring/tex.2bad6242.webp"};

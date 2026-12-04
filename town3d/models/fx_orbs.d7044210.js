@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_orbs"] = {"fx":1,"cols":7,"rows":6,"frames":41,"fw":364,"fh":140,"ms":49.34,"tex":"assets/fx_orbs/tex.1287aafc.webp"};

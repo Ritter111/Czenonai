@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_erupt"] = {"fx":1,"cols":7,"rows":7,"frames":47,"fw":364,"fh":300,"ms":50,"tex":"assets/fx_erupt/tex.b250c1bf.webp"};

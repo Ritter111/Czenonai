@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_wave"] = {"fx":1,"cols":4,"rows":4,"frames":13,"fw":512,"fh":250,"ms":46.92,"tex":"assets/fx_wave/tex.92f9f429.webp"};

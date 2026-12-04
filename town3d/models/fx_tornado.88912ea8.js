@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_tornado"] = {"fx":1,"cols":7,"rows":7,"frames":44,"fw":364,"fh":224,"ms":50,"tex":"assets/fx_tornado/tex.8977a841.webp"};
