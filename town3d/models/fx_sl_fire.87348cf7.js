@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_sl_fire"] = {"fx":1,"cols":4,"rows":3,"frames":12,"fw":300,"fh":258,"ms":38,"tex":"assets/fx_sl_fire/tex.5f1cf1de.webp"};

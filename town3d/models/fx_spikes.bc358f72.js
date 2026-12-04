@@ -1,1 +1,0 @@
-(window.M3REG = window.M3REG || {})["fx_spikes"] = {"fx":1,"cols":2,"rows":2,"frames":4,"fw":256,"fh":256,"ms":1000000000.0,"tex":"assets/fx_spikes/tex.8e277729.webp"};

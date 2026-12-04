@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_sl_lightning"] = {"fx":1,"cols":3,"rows":4,"frames":12,"fw":300,"fh":224,"ms":38,"tex":"assets/fx_sl_lightning/tex.a8e4b76f.webp"};

@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_sl_gold"] = {"fx":1,"cols":4,"rows":5,"frames":20,"fw":300,"fh":192,"ms":38,"tex":"assets/fx_sl_gold/tex.d7099f76.webp"};

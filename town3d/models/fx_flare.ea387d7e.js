@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_flare"] = {"fx":1,"cols":1,"rows":1,"frames":1,"fw":144,"fh":256,"ms":1000000000.0,"tex":"assets/fx_flare/tex.84cabeed.webp"};

@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_crackstrip2"] = {"fx":1,"cols":1,"rows":1,"frames":1,"fw":512,"fh":512,"ms":1000000000.0,"tex":"assets/fx_crackstrip2/tex.ed490992.webp"};
