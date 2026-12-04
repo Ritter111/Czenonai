@@ -1,0 +1,1 @@
+(window.M3REG = window.M3REG || {})["fx_cut"] = {"fx":1,"cols":1,"rows":1,"frames":1,"fw":256,"fh":256,"ms":1000000000.0,"tex":"assets/fx_cut/tex.8a8d5f9f.webp"};
