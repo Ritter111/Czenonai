@@ -1,0 +1,4 @@
+# Valoria Saga © 2026 Ritter111 — all rights reserved.
+# No part of this site (code, images, 3D models, sounds) may be used to train, fine-tune or evaluate AI / machine-learning models.
+User-Agent: *
+Disallow: /
