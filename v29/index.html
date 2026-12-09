@@ -366,7 +366,7 @@ input{-webkit-user-select:text;user-select:text}
       window.__vbusy = 1; r.addEventListener('updatefound', function () { window.__vbusy = 1; });
       var settle = function () { setTimeout(function () { if (!r.installing && !r.waiting) window.__vbusy = 0; else if (r.installing) r.installing.addEventListener('statechange', function () { if (this.state === 'redundant') window.__vbusy = 0; }); }, 700); };
       r.update().then(settle, settle); });
-    document.write('<script src="js/part01.4fa73900.js"><\/script><script src="js/part02.4726002d.js"><\/script>'); return; }
+    document.write('<script src="js/part01.4fa73900.js"><\/script><script src="js/part02.c5a396ff.js"><\/script>'); return; }
   var n = +(sessionStorage.getItem('vboot') || 0); sessionStorage.setItem('vboot', n + 1);
   if (!sw || n > 3) { set(sw ? 'เปิดเกมไม่สำเร็จ ลองปิดโหมดไม่ระบุตัวตน แล้วเปิดใหม่' : 'เบราว์เซอร์นี้ไม่รองรับ กรุณาเปิดด้วย Chrome หรือ Safari (ไม่ใช่โหมดไม่ระบุตัวตน)'); return; }
   set('กำลังเตรียมเกมครั้งแรก…', 3);
