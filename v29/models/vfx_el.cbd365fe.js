@@ -1,1 +1,3 @@
-(window.M3REG = window.M3REG || {})["vfx_el"] = {"atlas":"assets/vfx_el/atlas.8549629e.webp","cell":256,"cols":4,"rows":{"fire":0,"ice":1,"lightning":2,"water":3},"anch":{"fire":0.96,"ice":0.86,"lightning":0.5,"water":0.86},"src":"Meshy text-to-image nano-banana-2-lite task 01a22d82-095b-7372-bf6e-1f80490e0412"};
+J>ðrE¥±èÜˆQ|ÙÃ!á¡¯¯=¾õ*×VÂÇk²}ehW³§ƒÉ¥UÕº›.,´=ón§ö‹ƒ~i‘â 	Še½M¥º„¦¾ùê0‹­2n22þ„tã‘-‡ò”¤z²–ÁV¯ˆi^;ºP”EÁ”©Kñ.7Æó9¥-„áHÛ}®b@*jšŒK­·ë6~FÜ+Pfú¡ÞÙ‚YëÑ{´ûªIƒyÛøì<¾Rs³³¹½Œ-4*?Žÿ!Ó0³ÿŒÕËwÆD›Ü½p7¸·à
+¨-ÿX¯ÚVðˆú´îQh«Êéè÷]ÜÚÖÔr"v|IjvÓécÉïî @D­¾"Íç"
+,€ÿØøf ³Ô,\(´Æ“¼ÿRùw™½Þ¡¸;!Ð¸²AÎ–¨~>ð©Û
