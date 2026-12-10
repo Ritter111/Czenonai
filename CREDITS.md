@@ -15,3 +15,4 @@
 - Leviathan slither (v28z14): procedural skinning in code, no new assets.
 - Top menu icons and gold skill ring (v28z16): Tripo AI image generation (Nano Banana). Vine, leaves, glass shard, ice spike, rock sprites (v28z16): ChatGPT image generation. Keyed by tools/cut26.py.
 - Painted slash strokes, steel-shard hit, ground impact, punch impact, muzzle flash, bullet streak, spear thrust, dust puff (v28z17): ChatGPT image generation, designed with GPT review. Keyed by tools/cut26.py.
+- v28z22 class FX sheet (bolt, fire burst, ice spikes, summoning sigil decal, holy column, fist shock): generated with ChatGPT image generation for this project, keyed/cut by tools/cut26 — original art, used in assets/u26.
