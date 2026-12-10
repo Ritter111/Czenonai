@@ -14,3 +14,4 @@
 - Region gates (forest, desert, volcano, frost, swamp, ruins, crystal, celestial, sanctum, abyss, village), chain seal, sandworm burrow/bulge/crust/dust decals (v28z14): generated with ChatGPT image generation in the owner's ChatGPT account, keyed by tools/gate26.py.
 - Leviathan slither (v28z14): procedural skinning in code, no new assets.
 - Top menu icons and gold skill ring (v28z16): Tripo AI image generation (Nano Banana). Vine, leaves, glass shard, ice spike, rock sprites (v28z16): ChatGPT image generation. Keyed by tools/cut26.py.
+- Painted slash strokes, steel-shard hit, ground impact, punch impact, muzzle flash, bullet streak, spear thrust, dust puff (v28z17): ChatGPT image generation, designed with GPT review. Keyed by tools/cut26.py.
