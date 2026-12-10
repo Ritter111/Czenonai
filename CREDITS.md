@@ -11,5 +11,5 @@
 
 - Warp gate, sealed gate, fairy ring (v28z13): generated with Tripo AI image generation (Nano Banana) in the owner's Tripo account, keyed by tools/gate25.py.
 - Sandworm (v28z12): drawn in code, no external assets.
-- Region gates (crystal, celestial, sanctum, abyss, village), chain seal, sandworm burrow/bulge/crust/dust decals (v28z14): generated with ChatGPT image generation in the owner's ChatGPT account, keyed by tools/gate26.py.
+- Region gates (forest, desert, volcano, frost, swamp, ruins, crystal, celestial, sanctum, abyss, village), chain seal, sandworm burrow/bulge/crust/dust decals (v28z14): generated with ChatGPT image generation in the owner's ChatGPT account, keyed by tools/gate26.py.
 - Leviathan slither (v28z14): procedural skinning in code, no new assets.
