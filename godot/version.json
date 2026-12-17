@@ -1,9 +1,1 @@
-{
- "apk": "1.0.5",
- "patch": {
-  "v": "1.0.5",
-  "url": "https://ritter111.github.io/Czenonai/godot/patch_1.0.5.pck",
-  "size": 33719516,
-  "base": "1.0.0"
- }
-}
+{"apk": "1.0.6", "patch": {"v": "1.0.6", "url": "https://ritter111.github.io/Czenonai/godot/patch_1.0.6.pck", "size": 35015932, "base": "1.0.0"}}
