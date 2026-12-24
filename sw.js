@@ -1,4 +1,4 @@
-const V = 'valoria-v30.1';
+const V = 'valoria-v30.2';
 
 const NOTES = ["v30 ปั้นใหม่ทั้งเกม: ฮีโร่ครบ 12 อาชีพ สไตล์ตุ๊กตา แต่ละอาชีพมีหน้า ทรงผม ชุด และท่าเดิน วิ่ง โจมตีของตัวเอง", "สกิลใหม่ครบ 12 อาชีพ ทั้งตีปกติ สกิล ไม้ตาย และสกิลแรงก์ (ดาเมจและคูลดาวน์เท่าเดิม)", "มอนสเตอร์และบอสปั้นใหม่ 68 ตัว มีข้อต่อจริง พร้อมสัตว์เลี้ยงใหม่ 4 ตัว", "แผนที่ 17 ฉากลงสีใหม่ให้เข้ากับตัวละคร"];
 const SK = 1683351595, MIME = { js: 'text/javascript', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', json: 'application/json' };
@@ -18,6 +18,7 @@ const START = /^(js\/|models\/(cls_|town_art|map_art|art2|vfx|desert_art|sanctum
 const stem = u => u.replace(/\.[0-9a-f]{8}(\.[a-z0-9]+)$/, '$1');
 const CAT = u => /^js\//.test(u) ? 'code' : /cls_|hero|pet_|avatar|npc/.test(u) ? 'hero' : /vfx|fx_|sky/.test(u) ? 'fx' : /map|town|desert|sanctum|art1|art2|spikes|tex/.test(u) ? 'map' : /mon|m3e|boss/.test(u) ? 'mon' : 'etc';
 async function say(m) { try { const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); cs.forEach(c => c.postMessage(m)); } catch (e) { } }
+let live = false;
 self.addEventListener('install', e => { e.waitUntil((async () => {
   const keys = (await caches.keys()).filter(k => k !== V && k.startsWith('valoria-')), olds = await Promise.all(keys.map(k => caches.open(k)));
   const c = await caches.open(V), had = new Set(), oldStem = new Set(), sk = typeof SK !== 'undefined' ? String(SK) : '0', ok = [];
@@ -36,15 +37,18 @@ self.addEventListener('install', e => { e.waitUntil((async () => {
     done++; bytes += SIZE[u] || 0; const ck = cats[CAT(u)]; if (ck) { ck.d++; ck.db += SIZE[u] || 0; } say({ t: 'vupd', v: V, upd, done, n: list.length, bytes, tot, cat: CAT(u), cats }); } };
   await Promise.all([worker(), worker(), worker(), worker()]);
   try { const r = await fetch('./', { cache: 'no-cache' }); if (r.ok) await c.put('./', r); } catch (err) { }
-  say({ t: 'vupd', v: V, upd, done: list.length, n: list.length, bytes: tot, tot, ready: 1, cats });
+  const rdy = { t: 'vupd', v: V, upd, done: list.length, n: list.length, bytes: tot, tot, ready: 1, cats }; say(rdy);
+  if (upd) { let n = 0; const again = () => { if (live || n++ > 30) return; say(rdy); setTimeout(again, n < 10 ? 500 : 1000); }; setTimeout(again, 400); }   // a page can hear "ready" before the browser lets this version wait its turn: say it until it has taken over
   if (!upd) self.skipWaiting();                    // first visit: take over now; an update waits until the page says so (never mid-play)
 })()); });
-self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); else if (e.data === 'fill') fillRest(); });
+self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); else if (e.data === 'fill') e.waitUntil(fillRest(30000).then(ok => { if (ok && e.source) e.source.postMessage({ t: 'vfull' }); })); });
 // activate: drop old versions and take control; no forced page reload (the page decides when it is safe)
-let filling = false;
-function fillRest() { if (filling) return; filling = true; caches.open(V).then(async c => { for (const u of ALL) { try { if (!(await c.match(u))) { const x = await fetch(u); if (x.ok) await c.put(u, x); } } catch (e) { } } }); }
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('valoria-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-  setTimeout(fillRest, 8000); });
+let filling = null;                                // fetches what is still missing, one file after the other, for at most ms; true = nothing is missing any more
+function fillRest(ms) { return filling || (filling = (async () => { const t0 = Date.now(); let left = 0; try { const c = await caches.open(V), have = new Set((await c.keys()).map(r => r.url.slice(self.registration.scope.length)));
+  for (const u of ALL) { if (have.has(u)) continue; if (Date.now() - t0 > ms) { left++; break; } try { const x = await fetch(u); if (x.ok) await c.put(u, x); } catch (e) { left++; } } } catch (e) { left++; }
+  filling = null; return !left; })()); }
+self.addEventListener('activate', e => { live = true; e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('valoria-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  setTimeout(() => fillRest(20000), 8000); });
 self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || /\/(newworlddie|town3d|v29)\//.test(new URL(e.request.url).pathname)) return;
   // the page always matches this worker's files: the installed version opens at once (no wait for the network); a new version is fetched by the next worker, with a progress bar
   if (e.request.mode === 'navigate') { e.respondWith(caches.open(V).then(c => c.match('./').then(r => r || fetch(e.request).then(x => { if (x.ok) c.put('./', x.clone()); return x; }).catch(() => c.match('index.html'))))); return; }
